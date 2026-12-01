@@ -12,6 +12,7 @@ import BrandLogo from '@/components/BrandLogo.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
 import { formatCodeGenType } from '@/utils/codeGenTypes'
+import { shortId } from '@/utils/id'
 
 const props = defineProps<{
   app?: API.AppVO
@@ -57,7 +58,9 @@ const canRebuild = computed(
             {{ formatCodeGenType(app.codeGenType) }}
           </SketchTag>
         </div>
-        <span class="workspace-app-id">APP / {{ appId || 'NEW' }}</span>
+        <span class="workspace-app-id" :title="appId ? String(appId) : undefined">
+          APP / {{ appId ? shortId(appId) : 'NEW' }}
+        </span>
       </div>
     </div>
 
@@ -201,7 +204,7 @@ const canRebuild = computed(
   margin: 0;
   color: var(--cl-ink);
   font-size: 15px;
-  font-weight: 660;
+  font-weight: 700;
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -210,10 +213,10 @@ const canRebuild = computed(
 .workspace-app-id {
   display: block;
   margin-top: -1px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 8px;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  letter-spacing: 0.04em;
 }
 
 @media (max-width: 900px) {

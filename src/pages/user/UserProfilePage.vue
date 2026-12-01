@@ -310,7 +310,7 @@ const savePassword = async () => {
 }
 
 .avatar-hint {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -345,7 +345,7 @@ const savePassword = async () => {
   margin-bottom: 18px;
   padding: 10px 12px;
   border: 1px dashed var(--cl-border-strong);
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 11px;
   line-height: 1.65;
 }

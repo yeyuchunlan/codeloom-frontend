@@ -139,7 +139,7 @@ const handleInput = (event: Event) => {
 }
 
 .sketch-input__control::placeholder {
-  color: #99978f;
+  color: var(--cl-placeholder);
 }
 
 .sketch-input__control:focus-visible {

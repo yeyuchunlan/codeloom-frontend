@@ -3,8 +3,10 @@
   --cl-surface: #ffffff;
   --cl-ink: #222222;
   --cl-ink-strong: #181817;
+  /* muted 仅用于装饰；功能性小字改用 muted-strong */
   --cl-muted: #777777;
   --cl-muted-strong: #5f5e59;
+  --cl-placeholder: #8a887f;
   --cl-border: #d8d5cc;
   --cl-border-strong: #b9b6ac;
   --cl-subtle: #f0efea;

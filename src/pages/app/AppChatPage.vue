@@ -48,9 +48,16 @@
               加载更多历史消息
             </SketchButton>
           </div>
+          <div v-if="historyLoaded && messages.length === 0" class="chat-empty">
+            <SketchEmptyState
+              compact
+              title="开始描述你的应用"
+              description="描述你想生成的页面，AI 会在这里回复。"
+            />
+          </div>
           <ChatMessageItem
-            v-for="(message, index) in messages"
-            :key="index"
+            v-for="message in messages"
+            :key="message.key"
             :message="message"
             :user-avatar="loginUserStore.loginUser.userAvatar"
             :user-name="loginUserStore.loginUser.userName"
@@ -65,6 +72,7 @@
           :disabled="isGenerating || coolingDown || !isOwner"
           :is-owner="isOwner"
           :is-generating="isGenerating"
+          :is-cooling="coolingDown"
           @send="sendMessage"
           @stop="stopGeneration"
         />
@@ -98,6 +106,7 @@
       <aside
         class="inspector-section"
         :class="{ 'inspector-section--collapsed': inspectorCollapsed }"
+        :inert="inspectorCollapsed"
         aria-label="应用检查器"
       >
         <header class="inspector-header">
@@ -259,6 +268,7 @@ import ChatMessageItem from '@/components/chat/ChatMessageItem.vue'
 import type { ChatActionPart, ChatMessage, ChatTextPart, ChatThinkingPart } from '@/components/chat/chatTypes'
 import { historyTextToParts } from '@/utils/chatActionMarker'
 import SketchButton from '@/components/ui/SketchButton.vue'
+import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
 import { getStaticPreviewUrl } from '@/config/env'
 import { VisualEditor, type ElementInfo } from '@/utils/visualEditor'
@@ -310,6 +320,8 @@ interface TypingController {
   stop(): void
 }
 
+let localMessageSeq = 0
+const nextLocalMessageKey = () => `local-${++localMessageSeq}`
 let roundSeq = 0
 let currentRound = 0
 let userPickedTab = false
@@ -405,13 +417,17 @@ const loadChatHistory = async (isLoadMore = false) => {
       if (chatHistories.length > 0) {
         // 将对话历史转换为消息格式，并按时间正序排列（老消息在前）
         const historyMessages: ChatMessage[] = chatHistories
-          .map((chat) => {
+          .map((chat, index) => {
             const isAi = chat.messageType !== 'user'
             const parts = historyTextToParts(chat.message || '')
             if (isAi && chat.reasoningContent) {
               parts.unshift({ kind: 'thinking', text: chat.reasoningContent })
             }
             return {
+              key:
+                chat.id !== undefined && chat.id !== null
+                  ? String(chat.id)
+                  : `history-${chat.createTime ?? 'na'}-${index}`,
               type: (isAi ? 'ai' : 'user') as 'user' | 'ai',
               parts,
               createTime: chat.createTime,
@@ -444,7 +460,14 @@ const loadChatHistory = async (isLoadMore = false) => {
 
 // 加载更多历史消息
 const loadMoreHistory = async () => {
+  const el = messagesContainer.value
+  const prevHeight = el?.scrollHeight ?? 0
+  const prevTop = el?.scrollTop ?? 0
   await loadChatHistory(true)
+  await nextTick()
+  if (el) {
+    el.scrollTop = el.scrollHeight - prevHeight + prevTop
+  }
 }
 
 // 获取应用信息；scrollToLatest 用于进入页面时定位到最新消息
@@ -503,6 +526,7 @@ const fetchAppInfo = async (scrollToLatest = true) => {
 const sendInitialMessage = async (prompt: string) => {
   // 添加用户消息
   messages.value.push({
+    key: nextLocalMessageKey(),
     type: 'user',
     parts: [{ kind: 'text', text: prompt }],
   })
@@ -510,6 +534,7 @@ const sendInitialMessage = async (prompt: string) => {
   // 添加AI消息占位符
   const aiMessageIndex = messages.value.length
   messages.value.push({
+    key: nextLocalMessageKey(),
     type: 'ai',
     parts: [],
     loading: true,
@@ -552,6 +577,7 @@ const sendMessage = async () => {
 
   // 添加用户消息
   messages.value.push({
+    key: nextLocalMessageKey(),
     type: 'user',
     parts: [{ kind: 'text', text: finalMessage }],
   })
@@ -567,6 +593,7 @@ const sendMessage = async () => {
   // 添加AI消息占位符
   const aiMessageIndex = messages.value.length
   messages.value.push({
+    key: nextLocalMessageKey(),
     type: 'ai',
     parts: [],
     loading: true,
@@ -1403,7 +1430,7 @@ onMounted(() => {
 // 生成期间禁止离开：切走会断开 SSE，后端随之取消流、AI 回复不落库，故拦截应用内跳转
 onBeforeRouteLeave(() => {
   if (isGenerating.value) {
-    message.warning('别急着走开，作品马上就好啦～')
+    message.warning('别急着走开，应用马上就好啦～')
     return false
   }
 })
@@ -1471,7 +1498,7 @@ onUnmounted(() => {
 .inspector-header h2 {
   margin: 0;
   font-size: 15px;
-  font-weight: 660;
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 
@@ -1480,8 +1507,8 @@ onUnmounted(() => {
   margin-bottom: 1px;
   color: var(--cl-muted);
   font-family: var(--cl-font-mono);
-  font-size: 8px;
-  letter-spacing: 0.1em;
+  font-size: 10px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -1490,8 +1517,8 @@ onUnmounted(() => {
   flex: none;
   align-items: center;
   gap: 6px;
-  color: var(--cl-muted);
-  font-size: 10px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
 }
 
 .pane-state__dot {
@@ -1538,6 +1565,13 @@ onUnmounted(() => {
   text-align: center;
 }
 
+.chat-empty {
+  display: flex;
+  min-height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
 .inspector-section {
   display: flex;
   min-width: 0;
@@ -1549,6 +1583,30 @@ onUnmounted(() => {
 
 .inspector-section--collapsed {
   display: none;
+}
+
+@media (min-width: 1181px) {
+  .main-content,
+  .main-content--inspector-collapsed {
+    transition: grid-template-columns 180ms var(--cl-ease);
+  }
+
+  .inspector-section {
+    overflow: hidden;
+    transition:
+      opacity 120ms var(--cl-ease),
+      visibility 0s;
+  }
+
+  .inspector-section--collapsed {
+    display: flex;
+    border-left-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 120ms var(--cl-ease),
+      visibility 0s 180ms;
+  }
 }
 
 .inspector-header {
@@ -1584,8 +1642,8 @@ onUnmounted(() => {
 .inspector-group__title {
   margin: 0;
   color: var(--cl-ink);
-  font-size: 11px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 700;
   letter-spacing: 0.03em;
 }
 
@@ -1600,11 +1658,11 @@ onUnmounted(() => {
   grid-template-columns: 58px minmax(0, 1fr);
   align-items: start;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .inspector-meta dt {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .inspector-meta dd {
@@ -1615,15 +1673,15 @@ onUnmounted(() => {
 
 .inspector-code {
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .inspector-build-message {
   margin: 12px 0 0;
   padding: 8px;
   border: 1px dashed var(--cl-border);
-  color: var(--cl-muted);
-  font-size: 10px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -1632,8 +1690,8 @@ onUnmounted(() => {
   padding: 3px 0;
   border: 0;
   background: transparent;
-  color: var(--cl-muted);
-  font-size: 10px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
   text-decoration: underline;
   text-decoration-style: dashed;
   text-underline-offset: 3px;
@@ -1665,7 +1723,7 @@ onUnmounted(() => {
   background: var(--cl-surface);
   color: var(--cl-ink);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   overflow-wrap: anywhere;
 }
 
@@ -1678,14 +1736,14 @@ onUnmounted(() => {
 .element-item > span {
   display: block;
   margin-bottom: 3px;
-  color: var(--cl-muted);
-  font-size: 9px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
 }
 
 .element-item p {
   margin: 0;
   color: var(--cl-muted-strong);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -1700,7 +1758,7 @@ onUnmounted(() => {
   background: var(--cl-surface);
   color: var(--cl-ink);
   font-family: var(--cl-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -1721,8 +1779,8 @@ onUnmounted(() => {
 
 .inspector-empty p {
   margin: 0;
-  color: var(--cl-muted);
-  font-size: 10px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
   line-height: 1.65;
 }
 
@@ -1746,8 +1804,8 @@ onUnmounted(() => {
 
 .inspector-hint p {
   margin: 0;
-  color: var(--cl-muted);
-  font-size: 10px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
   line-height: 1.65;
 }
 

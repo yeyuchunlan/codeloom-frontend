@@ -165,17 +165,25 @@ defineExpose({ load, insertPath, removePath, expandPath, setActivePath })
   <div class="file-tree">
     <div v-if="loading" class="file-tree__hint">加载中…</div>
     <div v-else-if="rows.length === 0" class="file-tree__hint">暂无文件</div>
-    <ul v-else class="file-tree__list cl-scroll">
+    <ul v-else class="file-tree__list cl-scroll" role="tree" aria-label="项目文件">
       <li
         v-for="row in rows"
         :key="row.node.path"
         class="file-tree__row"
+        role="treeitem"
+        tabindex="0"
+        :aria-selected="row.node.path === activePath"
+        :aria-expanded="
+          row.node.type === 'dir' ? !collapsedDirs.has(row.node.path) : undefined
+        "
         :class="{
           'file-tree__row--active': row.node.path === activePath,
           'file-tree__row--dir': row.node.type === 'dir',
         }"
         :style="{ paddingLeft: `${8 + row.depth * 12}px` }"
         @click="onRowClick(row.node)"
+        @keydown.enter.prevent="onRowClick(row.node)"
+        @keydown.space.prevent="onRowClick(row.node)"
       >
         <ChevronRight
           v-if="row.node.type === 'dir'"
@@ -201,7 +209,7 @@ defineExpose({ load, insertPath, removePath, expandPath, setActivePath })
 
 .file-tree__hint {
   padding: 12px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
@@ -232,10 +240,14 @@ defineExpose({ load, insertPath, removePath, expandPath, setActivePath })
   color: var(--cl-ink);
 }
 
+.file-tree__row:focus-visible {
+  outline-offset: -2px;
+}
+
 .file-tree__row--active {
   background: var(--cl-subtle);
   color: var(--cl-ink);
-  font-weight: 620;
+  font-weight: 600;
 }
 
 .file-tree__chevron {

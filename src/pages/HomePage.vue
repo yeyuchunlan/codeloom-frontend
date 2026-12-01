@@ -194,10 +194,7 @@ onMounted(() => {
           </div>
           <h1 class="hero-title">
             <span>把一句话，</span>
-            <span>
-              画成
-              <span class="cl-hand-underline hero-title__accent">一个应用。</span>
-            </span>
+            <span>做成<span class="cl-hand-underline hero-title__accent">一个应用。</span></span>
           </h1>
           <p class="hero-description">
             描述你的想法，AI 会生成完整页面、逐步完善细节，并把它变成可以预览和部署的网站。
@@ -213,7 +210,7 @@ onMounted(() => {
 
         <div class="hero-art">
           <HeroDoodle />
-          <span class="hero-art__caption">Sketch 001 / Ready to build</span>
+          <span class="hero-art__caption">Idea 001 / Ready to build</span>
         </div>
       </div>
     </section>
@@ -314,11 +311,11 @@ onMounted(() => {
     <section class="content-section cl-container" aria-labelledby="my-apps-title">
       <header class="section-heading">
         <div>
-          <span class="cl-eyebrow">Your canvas / 02</span>
-          <h2 id="my-apps-title" class="section-title">我的作品</h2>
+          <span class="cl-eyebrow">Your apps / 02</span>
+          <h2 id="my-apps-title" class="section-title">我的应用</h2>
         </div>
         <span class="section-count">
-          {{ isLoggedIn ? `${myAppsPage.total} 个项目` : '登录后同步' }}
+          {{ isLoggedIn ? `${myAppsPage.total} 个应用` : '登录后同步' }}
         </span>
       </header>
 
@@ -331,7 +328,7 @@ onMounted(() => {
           @view-work="viewWork"
         />
       </div>
-      <div v-else-if="myAppsLoading" class="app-grid" aria-label="正在加载我的作品">
+      <div v-else-if="myAppsLoading" class="app-grid" aria-label="正在加载我的应用">
         <div v-for="index in 3" :key="index" class="project-skeleton">
           <span class="project-skeleton__preview" />
           <span class="project-skeleton__line" />
@@ -340,7 +337,7 @@ onMounted(() => {
       </div>
       <SketchEmptyState
         v-else-if="isEmptyMyApps && !isLoggedIn"
-        title="登录后查看你的作品"
+        title="登录后查看你的应用"
         description="每个应用都会保存在你的工作台，登录后即可继续生成或部署。"
       >
         <template #actions>
@@ -354,8 +351,8 @@ onMounted(() => {
       </SketchEmptyState>
       <SketchEmptyState
         v-else-if="isEmptyMyApps"
-        title="还没有作品"
-        description="在上方描述一个想法，让 CodeLoom 帮你画下第一版。"
+        title="还没有应用"
+        description="在上方描述一个想法，让 CodeLoom 帮你做出第一版。"
       >
         <template #actions>
           <SketchButton variant="secondary" @click="setPrompt(quickPrompts[0].prompt)">
@@ -406,7 +403,7 @@ onMounted(() => {
         <SketchEmptyState
           v-else-if="isEmptyFeatured"
           title="精选案例正在整理中"
-          description="先去我的作品里看看，或者创建第一个属于你的案例。"
+          description="先去我的应用里看看，或者创建第一个属于你的案例。"
           compact
         />
 
@@ -428,7 +425,7 @@ onMounted(() => {
 
     <section class="closing-note cl-container" aria-label="结束语">
       <span aria-hidden="true"></span>
-      <p>想法不需要完美，先画下第一笔。</p>
+      <p>想法不需要完美，先做出第一版。</p>
       <span aria-hidden="true"></span>
     </section>
   </div>
@@ -438,6 +435,10 @@ onMounted(() => {
 #homePage {
   min-height: 100vh;
   background: var(--cl-bg);
+}
+
+#my-apps-title {
+  scroll-margin-top: 90px;
 }
 
 .hero-section {
@@ -460,9 +461,9 @@ onMounted(() => {
 .hero-title {
   max-width: 780px;
   margin-bottom: 24px;
-  font-size: clamp(54px, 7.4vw, 104px);
-  font-weight: 720;
-  letter-spacing: -0.07em;
+  font-size: clamp(52px, 6.9vw, 92px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
   line-height: 0.98;
 }
 
@@ -478,8 +479,8 @@ onMounted(() => {
 
 .hero-title__accent::after {
   z-index: -1;
-  bottom: -0.08em;
-  height: 0.4em;
+  bottom: -0.22em;
+  height: 0.22em;
   opacity: 0.85;
 }
 
@@ -563,7 +564,7 @@ onMounted(() => {
   gap: 8px;
   color: var(--cl-ink);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .composer__label svg {
@@ -612,7 +613,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
@@ -633,9 +634,9 @@ onMounted(() => {
 .quick-row__label {
   flex: none;
   padding-top: 9px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -657,7 +658,7 @@ onMounted(() => {
   background: transparent;
   color: var(--cl-muted-strong);
   font-size: 12px;
-  font-weight: 580;
+  font-weight: 600;
   cursor: pointer;
   transition:
     border-color var(--cl-duration) var(--cl-ease),
@@ -726,12 +727,12 @@ onMounted(() => {
   margin-bottom: 1px;
   color: var(--cl-ink);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .capability span {
   overflow: hidden;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -769,9 +770,9 @@ onMounted(() => {
 
 .section-count {
   padding-bottom: 6px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }

@@ -57,9 +57,9 @@ const goMyApps = () => {
         </svg>
       </div>
 
-      <h1 class="not-found__title">这一页还没有被画出来</h1>
+      <h1 class="not-found__title">这个页面还没有被创建</h1>
       <p class="not-found__description">
-        地址可能拼错了，或者这个页面已经被收回了画纸。回到首页重新开始吧。
+        地址可能拼错了，或者这个页面已经被移除了。回到首页重新开始吧。
       </p>
 
       <div class="not-found__actions">

@@ -316,7 +316,7 @@ defineExpose({
 .pane-heading h2 {
   margin: 0;
   font-size: 15px;
-  font-weight: 660;
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 
@@ -325,8 +325,8 @@ defineExpose({
   margin-bottom: 1px;
   color: var(--cl-muted);
   font-family: var(--cl-font-mono);
-  font-size: 8px;
-  letter-spacing: 0.1em;
+  font-size: 10px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -347,21 +347,21 @@ defineExpose({
 }
 
 .workspace-tabs__tab {
-  min-height: 24px;
+  min-height: 26px;
   padding: 2px 10px;
   border: 0;
   border-radius: var(--cl-radius-xs);
   background: transparent;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 
 .workspace-tabs__tab--active {
   background: var(--cl-surface);
   color: var(--cl-ink);
-  font-weight: 620;
+  font-weight: 600;
   box-shadow: 0 1px 3px rgba(31, 41, 55, 0.08);
 }
 
@@ -372,6 +372,17 @@ defineExpose({
   flex: 1;
   padding: 12px;
   overflow: hidden;
+}
+
+.preview-pane,
+.code-pane {
+  animation: pane-fade 120ms var(--cl-ease);
+}
+
+@keyframes pane-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 .preview-pane {
@@ -405,13 +416,13 @@ defineExpose({
 .preview-placeholder h3 {
   margin: 8px 0 4px;
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .preview-placeholder p {
   max-width: 340px;
   margin: 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
@@ -440,7 +451,7 @@ defineExpose({
   border-radius: var(--cl-radius-xs);
   background: rgba(251, 250, 247, 0.94);
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .code-pane {
@@ -471,8 +482,8 @@ defineExpose({
   background: var(--cl-surface);
   color: var(--cl-muted);
   font-family: var(--cl-font-mono);
-  font-size: 8px;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 

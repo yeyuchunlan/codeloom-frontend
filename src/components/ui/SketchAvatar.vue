@@ -61,7 +61,7 @@ watch(
   background: var(--cl-subtle);
   color: var(--cl-ink);
   font-size: calc(var(--avatar-size) * 0.36);
-  font-weight: 650;
+  font-weight: 700;
   text-transform: uppercase;
 }
 

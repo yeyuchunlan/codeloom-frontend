@@ -20,7 +20,28 @@ const md: MarkdownIt = new MarkdownIt({
   typographer: true,
 })
 
-const renderedMarkdown = computed(() => md.render(props.content))
+const nonTextBlocks = new Set(['HR', 'TABLE', 'IMG', 'BR', 'VIDEO', 'IFRAME', 'INPUT', 'SVG'])
+
+const findCaretTarget = (root: HTMLElement) => {
+  let node = root
+  while (node.lastElementChild) {
+    const last = node.lastElementChild as HTMLElement
+    if (nonTextBlocks.has(last.tagName.toUpperCase())) return node
+    node = last
+  }
+  return node
+}
+
+const renderedMarkdown = computed(() => {
+  const html = md.render(props.content)
+  if (!props.streaming) return html
+  const holder = document.createElement('div')
+  holder.innerHTML = html
+  const caret = document.createElement('span')
+  caret.className = 'markdown-caret'
+  findCaretTarget(holder).appendChild(caret)
+  return holder.innerHTML
+})
 </script>
 
 <style scoped>
@@ -31,13 +52,12 @@ const renderedMarkdown = computed(() => md.render(props.content))
   overflow-wrap: anywhere;
 }
 
-.markdown-content.is-streaming::after {
+.markdown-content :deep(.markdown-caret) {
   display: inline-block;
   width: 2px;
   height: 1em;
   margin-left: 2px;
   background: var(--cl-ink);
-  content: '';
   vertical-align: text-bottom;
   animation: markdown-caret-blink 1s steps(2, start) infinite;
 }
@@ -56,7 +76,7 @@ const renderedMarkdown = computed(() => md.render(props.content))
 .markdown-content :deep(h6) {
   margin: 1.45em 0 0.5em;
   color: var(--cl-ink);
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.3;
 }
 
@@ -143,7 +163,7 @@ const renderedMarkdown = computed(() => md.render(props.content))
 
 .markdown-content :deep(table th) {
   background: var(--cl-subtle);
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .markdown-content :deep(a) {

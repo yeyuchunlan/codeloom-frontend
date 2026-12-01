@@ -59,7 +59,7 @@ withDefaults(
 .sketch-card__title {
   margin: 0;
   font-size: var(--cl-text-lg);
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 

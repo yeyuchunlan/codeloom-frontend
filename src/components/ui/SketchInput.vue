@@ -140,7 +140,7 @@ const handleInput = (event: Event) => {
 }
 
 .sketch-input__control::placeholder {
-  color: #99978f;
+  color: var(--cl-placeholder);
 }
 
 .sketch-input__control:disabled {
@@ -176,7 +176,7 @@ const handleInput = (event: Event) => {
 .sketch-input__count {
   flex: none;
   padding-right: 11px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }

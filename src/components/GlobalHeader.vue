@@ -2,7 +2,7 @@
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { type MenuProps } from 'ant-design-vue'
-import { Activity, LayoutDashboard, MessageSquare, Users } from 'lucide-vue-next'
+import { Activity, LayoutDashboard, MessageSquare, PanelsTopLeft, Users } from 'lucide-vue-next'
 import { useLoginUserStore } from '@/stores/loginUser.ts'
 import BrandLogo from '@/components/BrandLogo.vue'
 import UserMenu from '@/components/UserMenu.vue'
@@ -35,7 +35,7 @@ const originItems = [
   },
   {
     key: '/admin/appManage',
-    icon: () => h(LayoutDashboard),
+    icon: () => h(PanelsTopLeft),
     label: '应用管理',
     title: '应用管理',
   },
@@ -136,7 +136,7 @@ const goToLogin = () => {
   border-bottom: 0 !important;
   background: transparent;
   font-size: 13px;
-  font-weight: 560;
+  font-weight: 600;
 }
 
 .site-menu :deep(.ant-menu-item) {
@@ -174,7 +174,7 @@ const goToLogin = () => {
   background: var(--cl-surface);
   color: var(--cl-ink);
   font-size: 13px;
-  font-weight: 620;
+  font-weight: 600;
   cursor: pointer;
   transition:
     background-color var(--cl-duration) var(--cl-ease),

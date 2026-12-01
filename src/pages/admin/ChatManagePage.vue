@@ -305,7 +305,7 @@ const viewAppChat = (appId: number | undefined) => {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 11px;
   text-decoration: underline;
   text-decoration-style: dashed;

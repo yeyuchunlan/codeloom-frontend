@@ -11,6 +11,7 @@ import {
 } from '@/api/chatEventLogController'
 import { formatTime } from '@/utils/time'
 import { formatCodeGenType } from '@/utils/codeGenTypes'
+import { shortId } from '@/utils/id'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
@@ -111,11 +112,6 @@ const eventGroups = computed(() => {
   }
   return groups
 })
-
-const shortId = (id?: string | number) => {
-  const value = String(id ?? '')
-  return value.length > 18 ? `${value.slice(0, 7)}…${value.slice(-6)}` : value || '—'
-}
 
 const updateQuery = (patch: Record<string, string | undefined>) => {
   const next: Record<string, string> = {}
@@ -376,7 +372,7 @@ onMounted(() => {
           <template #default="{ record }">
             <div class="event-app-cell">
               <span class="event-app-cell__name">{{ record.appName || '未命名应用' }}</span>
-              <code class="event-app-cell__id">{{ record.appId }}</code>
+              <code class="event-app-cell__id" :title="record.appId">{{ shortId(record.appId) }}</code>
             </div>
           </template>
         </a-table-column>
@@ -637,7 +633,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   margin-bottom: 16px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
@@ -645,7 +641,7 @@ onMounted(() => {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
   cursor: pointer;
 }
@@ -677,13 +673,13 @@ onMounted(() => {
 }
 
 .event-app-cell__id {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .event-error-count {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .event-error-count.event-error-count {
@@ -714,7 +710,7 @@ onMounted(() => {
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
   cursor: pointer;
 }
@@ -744,16 +740,16 @@ onMounted(() => {
 }
 
 .event-app-head__main code {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .event-app-head__stats {
   display: flex;
   flex: none;
   gap: 14px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 11px;
 }
 
@@ -790,16 +786,16 @@ onMounted(() => {
   padding: 10px 14px;
   border-bottom: 1px dashed var(--cl-border);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .event-panel-head__meta {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
 }
 
@@ -817,9 +813,9 @@ onMounted(() => {
 .event-panel-head__title code {
   overflow: hidden;
   max-width: 320px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -831,7 +827,7 @@ onMounted(() => {
   padding: 2px;
   border: 0;
   background: transparent;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   cursor: pointer;
 }
 
@@ -846,7 +842,7 @@ onMounted(() => {
 
 .event-panel-empty {
   padding: 18px 14px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
@@ -893,9 +889,9 @@ onMounted(() => {
 }
 
 .event-turn-card__time {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .event-turn-card__preview {
@@ -913,8 +909,8 @@ onMounted(() => {
 .event-turn-card__meta {
   display: flex;
   gap: 10px;
-  color: var(--cl-muted);
-  font-size: 10px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
 }
 
 .event-turn-pager {
@@ -941,9 +937,9 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 6px;
-  color: var(--cl-muted);
-  font-size: 10px;
-  font-weight: 650;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -991,20 +987,20 @@ onMounted(() => {
 .event-item__tool {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .event-item__seq {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .event-item__time {
   margin-left: auto;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .event-item__preview {
@@ -1021,7 +1017,7 @@ onMounted(() => {
 }
 
 .event-item__preview--muted {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .event-drawer-title {
@@ -1031,9 +1027,9 @@ onMounted(() => {
 }
 
 .event-drawer-title__meta {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .event-detail-meta {
@@ -1052,7 +1048,7 @@ onMounted(() => {
 
 .event-detail-meta dt {
   flex: none;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .event-detail-meta dd {
@@ -1068,8 +1064,8 @@ onMounted(() => {
 .event-detail-block > span {
   display: block;
   margin-bottom: 3px;
-  color: var(--cl-muted);
-  font-size: 10px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
 }
 
 .event-detail-block pre {

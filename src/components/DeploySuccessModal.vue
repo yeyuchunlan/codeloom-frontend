@@ -107,21 +107,21 @@ const handleClose = () => {
 .success-kicker {
   color: var(--cl-muted);
   font-family: var(--cl-font-mono);
-  font-size: 9px;
-  letter-spacing: 0.1em;
+  font-size: 10px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .deploy-success h3 {
   margin: 6px 0 10px;
   font-size: 23px;
-  font-weight: 680;
+  font-weight: 700;
   letter-spacing: -0.03em;
 }
 
 .deploy-success p {
   margin: 0 0 22px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 13px;
 }
 

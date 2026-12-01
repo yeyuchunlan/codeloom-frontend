@@ -6,6 +6,7 @@ import { Search } from 'lucide-vue-next'
 import { listAppVoByPageByAdmin, deleteAppByAdmin, updateAppByAdmin } from '@/api/appController'
 import { CODE_GEN_TYPE_OPTIONS, formatCodeGenType } from '@/utils/codeGenTypes'
 import { formatTime } from '@/utils/time'
+import { shortId } from '@/utils/id'
 import UserInfo from '@/components/UserInfo.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
@@ -19,13 +20,13 @@ const columns = [
   {
     title: 'ID',
     dataIndex: 'id',
-    width: 80,
+    width: 140,
     fixed: 'left',
   },
   {
     title: '应用名称',
     dataIndex: 'appName',
-    width: 150,
+    width: 140,
   },
   {
     title: '封面',
@@ -35,7 +36,7 @@ const columns = [
   {
     title: '初始提示词',
     dataIndex: 'initPrompt',
-    width: 200,
+    width: 120,
   },
   {
     title: '生成类型',
@@ -234,12 +235,17 @@ const deleteApp = async (id: number | undefined) => {
         :pagination="pagination"
         :loading="loading"
         row-key="id"
-        :scroll="{ x: 1200 }"
+        :scroll="{ x: 1350 }"
         @change="doTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'appName'">
-            <span class="app-name-cell">{{ record.appName || '未命名应用' }}</span>
+          <template v-if="column.dataIndex === 'id'">
+            <span class="mono-id" :title="record.id">{{ shortId(record.id) }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'appName'">
+            <span class="app-name-cell" :title="record.appName">
+              {{ record.appName || '未命名应用' }}
+            </span>
           </template>
           <template v-else-if="column.dataIndex === 'cover'">
             <a-image
@@ -267,12 +273,12 @@ const deleteApp = async (id: number | undefined) => {
           </template>
           <template v-else-if="column.dataIndex === 'deployedTime'">
             <span v-if="record.deployedTime">
-              {{ formatTime(record.deployedTime) }}
+              {{ formatTime(record.deployedTime, 'YYYY-MM-DD HH:mm') }}
             </span>
             <span v-else class="text-gray">未部署</span>
           </template>
           <template v-else-if="column.dataIndex === 'createTime'">
-            {{ formatTime(record.createTime) }}
+            {{ formatTime(record.createTime, 'YYYY-MM-DD HH:mm') }}
           </template>
           <template v-else-if="column.dataIndex === 'user'">
             <UserInfo :user="record.user" size="small" />
@@ -310,8 +316,22 @@ const deleteApp = async (id: number | undefined) => {
 
 <style scoped>
 .app-name-cell {
+  display: block;
+  overflow: hidden;
   color: var(--cl-ink);
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mono-id {
+  display: block;
+  overflow: hidden;
+  color: var(--cl-muted-strong);
+  font-family: var(--cl-font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cover-image :deep(img) {
@@ -322,12 +342,12 @@ const deleteApp = async (id: number | undefined) => {
 .no-cover,
 .text-gray,
 .priority-value {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
 .prompt-text {
-  max-width: 200px;
+  max-width: 100%;
   overflow: hidden;
   color: var(--cl-muted-strong);
   font-size: 12px;

@@ -74,13 +74,13 @@ const emit = defineEmits<Emits>()
         >
           <ArrowUpRight v-if="featured" aria-hidden="true" />
           <MessageSquare v-else aria-hidden="true" />
-          {{ featured ? '预览作品' : '查看对话' }}
+          {{ featured ? '预览应用' : '查看对话' }}
         </button>
         <button
           v-if="app.deployKey && !featured"
           type="button"
           class="app-card__secondary"
-          :aria-label="`打开 ${app.appName || '应用'} 的部署作品`"
+          :aria-label="`打开 ${app.appName || '应用'} 的部署应用`"
           @click="emit('view-work', props.app)"
         >
           <ArrowUpRight aria-hidden="true" />
@@ -166,8 +166,8 @@ const emit = defineEmits<Emits>()
   background: rgba(255, 255, 255, 0.88);
   color: var(--cl-muted);
   font-family: var(--cl-font-mono);
-  font-size: 9px;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -195,7 +195,7 @@ const emit = defineEmits<Emits>()
   overflow: hidden;
   margin: 0 0 1px;
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: -0.015em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -204,7 +204,7 @@ const emit = defineEmits<Emits>()
 .app-card__author {
   overflow: hidden;
   margin: 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -230,7 +230,7 @@ const emit = defineEmits<Emits>()
   background: transparent;
   color: var(--cl-ink);
   font-size: 12px;
-  font-weight: 620;
+  font-weight: 600;
   cursor: pointer;
   transition:
     border-color var(--cl-duration) var(--cl-ease),

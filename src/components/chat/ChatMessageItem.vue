@@ -228,12 +228,12 @@ const onChipClick = (part: ChatActionPart) => {
 }
 
 .action-chip--pending {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .action-chip--failed {
   border-color: var(--cl-border);
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   text-decoration: line-through;
   opacity: 0.7;
 }
@@ -256,7 +256,7 @@ const onChipClick = (part: ChatActionPart) => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 

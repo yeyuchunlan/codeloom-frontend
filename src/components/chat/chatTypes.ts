@@ -27,6 +27,7 @@ export interface ChatActionPart {
 export type ChatPart = ChatTextPart | ChatThinkingPart | ChatActionPart
 
 export interface ChatMessage {
+  key: string
   type: 'user' | 'ai'
   parts: ChatPart[]
   loading?: boolean

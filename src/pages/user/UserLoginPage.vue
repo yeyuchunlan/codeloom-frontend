@@ -51,7 +51,7 @@ const handleSubmit = async (values: API.UserLoginRequest) => {
   <AuthShell
     kicker="CodeLoom / Welcome back"
     title="回到你的创作现场"
-    description="继续打磨草稿、预览生成结果，或者从一个全新的想法重新开始。"
+    description="继续完善应用、预览生成结果，或者从一个全新的想法重新开始。"
   >
     <template #panel-title>
       <div>
@@ -103,7 +103,6 @@ const handleSubmit = async (values: API.UserLoginRequest) => {
 
       <div class="form-tools">
         <span class="form-hint">登录即代表你同意合理使用平台能力</span>
-        <span class="form-hint">没有账号？</span>
       </div>
 
       <a-form-item class="form-submit">
@@ -117,7 +116,7 @@ const handleSubmit = async (values: API.UserLoginRequest) => {
     </a-form>
 
     <div class="auth-switch">
-      <span>第一次来 CodeLoom？</span>
+      <span>还没有账号？</span>
       <RouterLink to="/user/register" class="auth-switch__link">
         创建账号
         <ArrowRight aria-hidden="true" />
@@ -135,7 +134,7 @@ const handleSubmit = async (values: API.UserLoginRequest) => {
 
 .form-caption {
   margin: 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 13px;
 }
 
@@ -157,13 +156,13 @@ const handleSubmit = async (values: API.UserLoginRequest) => {
 .form-tools {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px 16px;
   margin: -4px 0 20px;
 }
 
 .form-hint {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
@@ -180,7 +179,7 @@ const handleSubmit = async (values: API.UserLoginRequest) => {
   margin-top: 28px;
   padding-top: 20px;
   border-top: 1px dashed var(--cl-border);
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 13px;
 }
 
@@ -190,7 +189,7 @@ const handleSubmit = async (values: API.UserLoginRequest) => {
   align-items: center;
   gap: 6px;
   color: var(--cl-ink);
-  font-weight: 650;
+  font-weight: 700;
   text-decoration: none;
   text-underline-offset: 4px;
 }

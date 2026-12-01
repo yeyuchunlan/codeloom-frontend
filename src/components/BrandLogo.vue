@@ -51,11 +51,11 @@ withDefaults(
 .brand-logo__wordmark {
   font-family: var(--cl-font-display);
   font-size: 22px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.045em;
 }
 
 .brand-logo__wordmark span {
-  font-weight: 450;
+  font-weight: 400;
 }
 </style>

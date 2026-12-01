@@ -9,7 +9,7 @@ const currentYear = new Date().getFullYear()
     <div class="site-footer__inner cl-container">
       <div class="site-footer__brand">
         <BrandLogo compact />
-        <span>把想法画成应用。</span>
+        <span>把想法做成应用。</span>
       </div>
       <div class="site-footer__meta">
         <span>CodeLoom / AI Application Builder</span>
@@ -38,7 +38,7 @@ const currentYear = new Date().getFullYear()
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 

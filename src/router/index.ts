@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import HomePage from '@/pages/HomePage.vue'
 import UserLoginPage from '@/pages/user/UserLoginPage.vue'
@@ -10,6 +11,9 @@ import ChatManagePage from "@/pages/admin/ChatManagePage.vue";
 import EventManagePage from '@/pages/admin/EventManagePage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
 import UserProfilePage from '@/pages/user/UserProfilePage.vue'
+
+const prefersReducedMotion = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -76,6 +80,23 @@ const router = createRouter({
       component: NotFoundPage,
     },
   ],
+})
+
+// 实际滚动容器是 body，window.scrollTo 不生效
+router.afterEach((to) => {
+  nextTick(() => {
+    if (to.hash) {
+      document
+        .getElementById(to.hash.slice(1))
+        ?.scrollIntoView({
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'start',
+        })
+      return
+    }
+    document.body.scrollTop = 0
+    document.documentElement.scrollTop = 0
+  })
 })
 
 export default router

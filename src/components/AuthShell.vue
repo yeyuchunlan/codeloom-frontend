@@ -153,7 +153,7 @@ defineProps<{
 .auth-note strong {
   display: block;
   margin-top: 2px;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .auth-panel {

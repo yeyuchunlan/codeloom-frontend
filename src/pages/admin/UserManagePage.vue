@@ -368,7 +368,7 @@ onMounted(() => {
 
 <style scoped>
 .empty-cell {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
@@ -413,7 +413,7 @@ onMounted(() => {
   margin: 0;
   padding: 9px 11px;
   border: 1px dashed var(--cl-border-strong);
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 11px;
   line-height: 1.6;
 }

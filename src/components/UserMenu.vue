@@ -73,7 +73,7 @@ const doLogout = async () => {
   background: transparent;
   color: var(--cl-ink);
   font-size: 13px;
-  font-weight: 620;
+  font-weight: 600;
   cursor: pointer;
   transition:
     background-color var(--cl-duration) var(--cl-ease),

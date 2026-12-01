@@ -82,7 +82,7 @@ const handleClick = (event: MouseEvent) => {
   color: var(--cl-ink);
   font-family: var(--cl-font-sans);
   font-size: 14px;
-  font-weight: 620;
+  font-weight: 600;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
@@ -112,6 +112,12 @@ const handleClick = (event: MouseEvent) => {
 .sketch-button--primary:hover:not(:disabled) {
   border-color: #3b3b37;
   background: #3b3b37;
+}
+
+.sketch-button--primary:disabled:not(.sketch-button--loading) {
+  border-color: var(--cl-border-strong);
+  background: var(--cl-subtle);
+  color: var(--cl-muted-strong);
 }
 
 .sketch-button--secondary {
@@ -187,15 +193,18 @@ const handleClick = (event: MouseEvent) => {
 
 .sketch-button--icon-only {
   width: 44px;
+  min-width: 44px;
   padding: 0;
 }
 
 .sketch-button--icon-only.sketch-button--small {
   width: 36px;
+  min-width: 36px;
 }
 
 .sketch-button--icon-only.sketch-button--large {
   width: 50px;
+  min-width: 50px;
 }
 
 .sketch-button__icon {

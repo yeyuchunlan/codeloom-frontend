@@ -210,7 +210,7 @@ onMounted(() => {
                 :height="150"
                 fallback="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
               />
-              <span>封面仅作为作品展示，不改变应用实际页面。</span>
+              <span>封面只影响展示，不改变应用实际页面。</span>
             </div>
           </a-form-item>
 
@@ -319,7 +319,7 @@ onMounted(() => {
 
         <div class="aside-note">
           <span aria-hidden="true">IDEA / INFO</span>
-          <p>应用信息只影响作品展示。页面内容仍在 AI 对话工作台中继续修改。</p>
+          <p>应用信息只影响展示。页面内容仍在 AI 对话工作台中继续修改。</p>
         </div>
       </aside>
     </div>
@@ -351,7 +351,7 @@ onMounted(() => {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
   cursor: pointer;
 }
@@ -406,17 +406,17 @@ onMounted(() => {
   height: auto;
   color: var(--cl-ink);
   font-size: 13px;
-  font-weight: 620;
+  font-weight: 600;
 }
 
 .edit-form :deep(.ant-form-item-extra) {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 11px;
 }
 
 .form-tip {
   margin-top: 6px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 11px;
 }
 
@@ -463,7 +463,7 @@ onMounted(() => {
 .cover-preview span {
   max-width: 220px;
   padding-bottom: 4px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 11px;
 }
 
@@ -506,7 +506,7 @@ onMounted(() => {
 }
 
 .info-row dt {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .info-row dd {
@@ -522,7 +522,7 @@ onMounted(() => {
 }
 
 .muted-value {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .aside-note {
@@ -534,7 +534,7 @@ onMounted(() => {
 .aside-note span {
   color: var(--cl-muted);
   font-family: var(--cl-font-mono);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.08em;
 }
 

@@ -109,12 +109,12 @@ const handleDelete = () => {
 .info-label {
   width: 84px;
   flex: none;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
 .empty-value {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .mono-value {

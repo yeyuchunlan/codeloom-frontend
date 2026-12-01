@@ -32,7 +32,7 @@ withDefaults(
   background: transparent;
   color: var(--cl-muted-strong);
   font-size: 12px;
-  font-weight: 620;
+  font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
 }

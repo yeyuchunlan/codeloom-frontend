@@ -225,7 +225,11 @@ defineExpose({
       <div class="code-viewer__head">
         <span class="code-viewer__path">{{ currentPath }}</span>
       </div>
-      <pre class="code-viewer__body cl-scroll"><code>{{ displayText }}</code></pre>
+      <pre
+        class="code-viewer__body cl-scroll"
+        tabindex="0"
+        :aria-label="`文件内容：${currentPath}`"
+      ><code>{{ displayText }}</code></pre>
     </template>
   </div>
 </template>
@@ -247,7 +251,7 @@ defineExpose({
   align-items: center;
   justify-content: center;
   gap: 10px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
@@ -293,5 +297,9 @@ defineExpose({
 .code-viewer__body code {
   font-family: inherit;
   white-space: pre;
+}
+
+.code-viewer__body:focus-visible {
+  outline-offset: -2px;
 }
 </style>

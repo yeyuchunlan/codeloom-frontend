@@ -39,9 +39,9 @@ const handleSubmit = async (values: API.UserRegisterRequest) => {
 
 <template>
   <AuthShell
-    kicker="CodeLoom / New canvas"
-    title="给想法一张干净的白纸"
-    description="创建账号，用一句话描述你想要的应用，然后和 AI 一起把它画出来。"
+    kicker="CodeLoom / New app"
+    title="给想法一个起点"
+    description="创建账号，用一句话描述你想要的应用，然后和 AI 一起把它做出来。"
   >
     <template #panel-title>
       <div>
@@ -141,7 +141,7 @@ const handleSubmit = async (values: API.UserRegisterRequest) => {
 
 .form-caption {
   margin: 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 13px;
 }
 
@@ -167,7 +167,7 @@ const handleSubmit = async (values: API.UserRegisterRequest) => {
 
 .form-note {
   margin: 14px 0 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
@@ -180,7 +180,7 @@ const handleSubmit = async (values: API.UserRegisterRequest) => {
   margin-top: 24px;
   padding-top: 18px;
   border-top: 1px dashed var(--cl-border);
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 13px;
 }
 
@@ -190,7 +190,7 @@ const handleSubmit = async (values: API.UserRegisterRequest) => {
   align-items: center;
   gap: 6px;
   color: var(--cl-ink);
-  font-weight: 650;
+  font-weight: 700;
   text-decoration: none;
   text-underline-offset: 4px;
 }

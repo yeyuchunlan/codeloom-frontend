@@ -118,7 +118,7 @@ const handleInput = (event: Event) => {
 }
 
 .sketch-textarea__control::placeholder {
-  color: #99978f;
+  color: var(--cl-placeholder);
 }
 
 .sketch-textarea__control:focus-visible {
@@ -131,7 +131,7 @@ const handleInput = (event: Event) => {
   bottom: 5px;
   padding-left: 6px;
   background: inherit;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }

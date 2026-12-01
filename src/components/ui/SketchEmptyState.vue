@@ -7,7 +7,7 @@ withDefaults(
   }>(),
   {
     title: '这里还是空的',
-    description: '从一张白纸开始，动手画下你的第一个想法。',
+    description: '从空白开始，动手做出你的第一个应用。',
     compact: false,
   },
 )
@@ -98,7 +98,7 @@ withDefaults(
 .sketch-empty__title {
   margin: 0 0 var(--cl-space-2);
   font-size: 18px;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .sketch-empty__description {

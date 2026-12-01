@@ -9,6 +9,7 @@ defineProps<{
   disabled: boolean
   isOwner: boolean
   isGenerating: boolean
+  isCooling: boolean
 }>()
 
 const emit = defineEmits<{
@@ -16,12 +17,18 @@ const emit = defineEmits<{
   (event: 'send'): void
   (event: 'stop'): void
 }>()
+
+const onKeydown = (event: KeyboardEvent) => {
+  if (event.isComposing || event.shiftKey) return
+  event.preventDefault()
+  emit('send')
+}
 </script>
 
 <template>
   <div class="input-container">
     <div class="input-wrapper">
-      <a-tooltip :title="isOwner ? undefined : '无法在别人的作品下对话哦~'" placement="top">
+      <a-tooltip :title="isOwner ? undefined : '无法在别人的应用下对话哦~'" placement="top">
         <SketchTextarea
           :value="value"
           :placeholder="placeholder"
@@ -33,7 +40,7 @@ const emit = defineEmits<{
           aria-label="发送给 AI 的消息"
           class="composer-input"
           @update:value="emit('update:value', $event)"
-          @keydown.enter.prevent="emit('send')"
+          @keydown.enter="onKeydown"
         />
       </a-tooltip>
       <div class="input-actions">
@@ -41,9 +48,9 @@ const emit = defineEmits<{
           variant="primary"
           size="small"
           icon-only
-          :aria-label="isGenerating ? '停止生成' : '发送消息'"
-          :title="isGenerating ? '停止生成' : '发送消息'"
-          :disabled="!isOwner"
+          :aria-label="isCooling ? '正在停止上一轮' : isGenerating ? '停止生成' : '发送消息'"
+          :title="isCooling ? '正在停止上一轮，请稍候' : isGenerating ? '停止生成' : '发送消息'"
+          :disabled="isGenerating ? !isOwner : disabled"
           @click="isGenerating ? emit('stop') : emit('send')"
         >
           <template #icon>
@@ -52,7 +59,9 @@ const emit = defineEmits<{
           </template>
         </SketchButton>
       </div>
-      <span class="composer-shortcut">Enter 发送</span>
+      <span class="composer-shortcut">
+        {{ isCooling ? '正在停止上一轮…' : 'Enter 发送 / Shift+Enter 换行' }}
+      </span>
     </div>
   </div>
 </template>
@@ -77,7 +86,8 @@ const emit = defineEmits<{
 .composer-input :deep(.sketch-textarea__count) {
   right: 50px;
   bottom: 10px;
-  font-size: 10px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
 }
 
 .input-actions {
@@ -90,10 +100,10 @@ const emit = defineEmits<{
   position: absolute;
   bottom: 10px;
   left: 12px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 8px;
-  letter-spacing: 0.03em;
+  font-size: 10px;
+  letter-spacing: 0.02em;
 }
 
 @media (max-width: 680px) {
