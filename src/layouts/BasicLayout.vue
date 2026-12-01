@@ -22,9 +22,15 @@ const routeTransitionEnabled = computed(() => !isWorkspace.value && !prevWorkspa
 <template>
   <div class="app-shell" :class="{ 'app-shell--workspace': isWorkspace }">
     <GlobalHeader v-if="!isWorkspace" />
-    <main class="app-main" :class="{ 'app-main--workspace': isWorkspace }">
+    <main
+      class="app-main"
+      :class="{
+        'app-main--workspace': isWorkspace,
+        'app-main--no-route-fade': !routeTransitionEnabled,
+      }"
+    >
       <router-view v-slot="{ Component }">
-        <Transition :css="routeTransitionEnabled" name="route-fade" mode="out-in">
+        <Transition name="route-fade" mode="out-in">
           <component :is="Component" :key="route.path" />
         </Transition>
       </router-view>
@@ -71,6 +77,12 @@ const routeTransitionEnabled = computed(() => !isWorkspace.value && !prevWorkspa
 .route-fade-enter-from,
 .route-fade-leave-to {
   opacity: 0;
+}
+
+/* 工作台相关切换保持瞬时：压到 0ms，避免动态切换 Transition 的 css 属性触发 vnode 链断裂 */
+.app-main--no-route-fade :deep(.route-fade-enter-active),
+.app-main--no-route-fade :deep(.route-fade-leave-active) {
+  transition-duration: 0ms;
 }
 
 @media (max-width: 900px) {
