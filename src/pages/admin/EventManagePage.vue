@@ -5,10 +5,10 @@ import { message } from 'ant-design-vue'
 import { ArrowLeft, ChevronRight, Copy, RefreshCw, Search } from 'lucide-vue-next'
 import {
   getEventById,
-  listEventApps,
-  listEventTurns,
+  listAppSummaryByPage,
   listTurnEvents,
-} from '@/api/chatEventController'
+  listTurnSummaryByPage,
+} from '@/api/chatEventLogController'
 import { formatTime } from '@/utils/time'
 import { formatCodeGenType } from '@/utils/codeGenTypes'
 import SketchButton from '@/components/ui/SketchButton.vue'
@@ -25,16 +25,16 @@ const turnIdQuery = computed(() => (route.query.turnId ? String(route.query.turn
 const eventIdQuery = computed(() => (route.query.eventId ? String(route.query.eventId) : ''))
 
 const appQuery = reactive({ keyword: '', pageNum: 1, pageSize: 10 })
-const apps = ref<API.ChatEventAppSummary[]>([])
+const apps = ref<API.ChatEventAppSummaryVO[]>([])
 const appTotal = ref(0)
 const appLoading = ref(false)
 
 const turnPage = reactive({ pageNum: 1, pageSize: 8 })
-const turns = ref<API.ChatTurnSummary[]>([])
+const turns = ref<API.ChatTurnSummaryVO[]>([])
 const turnTotal = ref(0)
 const turnLoading = ref(false)
 
-const events = ref<API.ChatEventSummary[]>([])
+const events = ref<API.ChatEventSummaryVO[]>([])
 const eventLoading = ref(false)
 
 const eventDetail = ref<API.ChatEventLog>()
@@ -88,7 +88,7 @@ const eventVariant = (type?: string) => EVENT_VARIANTS[type || ''] || 'outline'
 
 const eventGroups = computed(() => {
   // 按 seq 顺序切段：用户消息 / 每轮工具 / 最终回复，避免 round=0 的最终回复被排到工具轮之前
-  const groups: { key: string; label: string; events: API.ChatEventSummary[] }[] = []
+  const groups: { key: string; label: string; events: API.ChatEventSummaryVO[] }[] = []
   for (const event of events.value) {
     let key: string
     let label: string
@@ -130,7 +130,7 @@ const updateQuery = (patch: Record<string, string | undefined>) => {
 const fetchApps = async () => {
   appLoading.value = true
   try {
-    const res = await listEventApps({ ...appQuery })
+    const res = await listAppSummaryByPage({ ...appQuery })
     if (res.data.code === 0 && res.data.data) {
       apps.value = res.data.data.records ?? []
       appTotal.value = Number(res.data.data.totalRow) || 0
@@ -149,7 +149,7 @@ const fetchTurns = async (appId: string) => {
   if (!appId) return
   turnLoading.value = true
   try {
-    const res = await listEventTurns({
+    const res = await listTurnSummaryByPage({
       appId: appId as unknown as number,
       pageNum: turnPage.pageNum,
       pageSize: turnPage.pageSize,
@@ -234,7 +234,7 @@ const selectTurn = (turnId?: string) => {
   updateQuery({ turnId, eventId: undefined })
 }
 
-const openEvent = (event: API.ChatEventSummary) => {
+const openEvent = (event: API.ChatEventSummaryVO) => {
   if (!event.id) return
   updateQuery({ eventId: String(event.id) })
 }

@@ -2,7 +2,7 @@
 import { onUnmounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { FileText } from 'lucide-vue-next'
-import request from '@/request'
+import { getFileContent } from '@/api/appFileController'
 
 const props = defineProps<{
   appId: string | number
@@ -88,10 +88,10 @@ const fetchContent = async (path: string): Promise<string | null> => {
   const token = ++fetchToken
   loading.value = true
   try {
-    const res = await request.get('/app/files/content', {
-      params: { appId: props.appId, path },
-      signal: localController.signal,
-    })
+    const res = await getFileContent(
+      { appId: props.appId as unknown as number, path },
+      { signal: localController.signal },
+    )
     if (token !== fetchToken) return null
     const body = res.data as FileContentBody
     if (body.code !== 0 || !body.data) {

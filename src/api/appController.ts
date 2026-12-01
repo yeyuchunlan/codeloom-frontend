@@ -26,21 +26,6 @@ export async function deleteAppByAdmin(body: API.DeleteRequest, options?: { [key
   })
 }
 
-/** 此处后端没有提供注释 GET /app/admin/get/vo */
-export async function getAppVoByIdByAdmin(
-  // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
-  params: API.getAppVOByIdByAdminParams,
-  options?: { [key: string]: any }
-) {
-  return request<API.BaseResponseAppVO>('/app/admin/get/vo', {
-    method: 'GET',
-    params: {
-      ...params,
-    },
-    ...(options || {}),
-  })
-}
-
 /** 此处后端没有提供注释 POST /app/admin/list/page/vo */
 export async function listAppVoByPageByAdmin(
   body: API.AppQueryRequest,
@@ -71,37 +56,7 @@ export async function updateAppByAdmin(
   })
 }
 
-/** 停止当前应用的生成 POST /app/chat/cancel */
-export async function cancelChatToGenCode(
-  body: API.AppChatCancelRequest,
-  options?: { [key: string]: any }
-) {
-  return request<API.BaseResponseBoolean>('/app/chat/cancel', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    data: body,
-    ...(options || {}),
-  })
-}
-
-/** 此处后端没有提供注释 GET /app/chat/gen/code */
-export async function chatToGenCode(
-  // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
-  params: API.chatToGenCodeParams,
-  options?: { [key: string]: any }
-) {
-  return request<API.ServerSentEventString[]>('/app/chat/gen/code', {
-    method: 'GET',
-    params: {
-      ...params,
-    },
-    ...(options || {}),
-  })
-}
-
-/** 手动重新构建 Vue 项目 POST /app/build */
+/** 此处后端没有提供注释 POST /app/build */
 export async function rebuildApp(body: API.AppBuildRequest, options?: { [key: string]: any }) {
   return request<API.BaseResponseBuildStatusVO>('/app/build', {
     method: 'POST',
@@ -113,7 +68,7 @@ export async function rebuildApp(body: API.AppBuildRequest, options?: { [key: st
   })
 }
 
-/** 获取 Vue 项目构建状态快照 GET /app/build/status */
+/** 此处后端没有提供注释 GET /app/build/status */
 export async function getBuildStatus(
   // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
   params: API.getBuildStatusParams,
@@ -124,6 +79,21 @@ export async function getBuildStatus(
     params: {
       ...params,
     },
+    ...(options || {}),
+  })
+}
+
+/** 此处后端没有提供注释 POST /app/chat/cancel */
+export async function cancelChatToGenCode(
+  body: API.AppChatCancelRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseBoolean>('/app/chat/cancel', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
     ...(options || {}),
   })
 }

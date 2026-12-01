@@ -2,13 +2,14 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
-import { Search } from 'lucide-vue-next'
-import { deleteUser, listUserVoByPage } from '@/api/userController.ts'
+import { Plus, Search } from 'lucide-vue-next'
+import { addUser, deleteUser, listUserVoByPage, updateUser } from '@/api/userController.ts'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
 import SketchInput from '@/components/ui/SketchInput.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
+import SketchTextarea from '@/components/ui/SketchTextarea.vue'
 
 const columns = [
   {
@@ -42,7 +43,13 @@ const columns = [
   {
     title: '操作',
     key: 'action',
+    width: 150,
   },
+]
+
+const roleOptions = [
+  { label: '普通用户', value: 'user' },
+  { label: '管理员', value: 'admin' },
 ]
 
 const data = ref<API.UserVO[]>([])
@@ -105,6 +112,90 @@ const doDelete = async (id: string) => {
   }
 }
 
+// ---------- 新增 / 编辑用户 ----------
+
+const userModalOpen = ref(false)
+const savingUser = ref(false)
+const editingUserId = ref<string | number>()
+const userForm = reactive({
+  userAccount: '',
+  userName: '',
+  userRole: 'user',
+  userProfile: '',
+  userAvatar: '',
+})
+
+const isEditingUser = computed(
+  () => editingUserId.value !== undefined && editingUserId.value !== null,
+)
+
+const openCreateUser = () => {
+  editingUserId.value = undefined
+  userForm.userAccount = ''
+  userForm.userName = ''
+  userForm.userRole = 'user'
+  userForm.userProfile = ''
+  userForm.userAvatar = ''
+  userModalOpen.value = true
+}
+
+const openEditUser = (record: API.UserVO) => {
+  if (!record.id) return
+  editingUserId.value = record.id
+  userForm.userAccount = record.userAccount || ''
+  userForm.userName = record.userName || ''
+  userForm.userRole = record.userRole || 'user'
+  userForm.userProfile = record.userProfile || ''
+  // 编辑不修改头像，但回传原值，避免后端按 null 覆盖
+  userForm.userAvatar = record.userAvatar || ''
+  userModalOpen.value = true
+}
+
+const submitUser = async () => {
+  const userName = userForm.userName.trim()
+  const userAccount = userForm.userAccount.trim()
+  if (!isEditingUser.value && userAccount.length < 4) {
+    message.warning('账号长度至少 4 位')
+    return
+  }
+  if (!userName) {
+    message.warning('用户名不能为空')
+    return
+  }
+  savingUser.value = true
+  try {
+    const res = isEditingUser.value
+      ? await updateUser({
+          id: editingUserId.value as unknown as number,
+          userName,
+          userRole: userForm.userRole,
+          userProfile: userForm.userProfile.trim(),
+          userAvatar: userForm.userAvatar || undefined,
+        })
+      : await addUser({
+          userAccount,
+          userName,
+          userRole: userForm.userRole,
+          userProfile: userForm.userProfile.trim(),
+        })
+    if (res.data.code === 0) {
+      message.success(isEditingUser.value ? '用户已更新' : '用户已创建')
+      userModalOpen.value = false
+      if (!isEditingUser.value) {
+        searchParams.pageNum = 1
+      }
+      fetchData()
+    } else {
+      message.error((isEditingUser.value ? '更新失败：' : '创建失败：') + res.data.message)
+    }
+  } catch (error) {
+    console.error('保存用户失败：', error)
+    message.error('保存失败，请重试')
+  } finally {
+    savingUser.value = false
+  }
+}
+
 onMounted(() => {
   fetchData()
 })
@@ -124,7 +215,7 @@ onMounted(() => {
     </header>
 
     <SketchCard flush class="admin-table-card">
-      <div class="admin-toolbar">
+      <div class="admin-toolbar user-toolbar">
         <a-form layout="inline" :model="searchParams" class="admin-filter-form" @finish="doSearch">
           <a-form-item label="账号">
             <SketchInput
@@ -151,6 +242,17 @@ onMounted(() => {
             </SketchButton>
           </a-form-item>
         </a-form>
+        <SketchButton
+          class="user-toolbar__create"
+          variant="secondary"
+          html-type="button"
+          @click="openCreateUser"
+        >
+          <template #icon>
+            <Plus />
+          </template>
+          新增用户
+        </SketchButton>
       </div>
 
       <a-table
@@ -182,6 +284,9 @@ onMounted(() => {
           </template>
           <template v-else-if="column.key === 'action'">
             <div class="admin-table-actions">
+              <SketchButton size="small" @click="openEditUser(record)">
+                编辑
+              </SketchButton>
               <SketchButton variant="danger" size="small" @click="doDelete(record.id)">
                 删除
               </SketchButton>
@@ -202,6 +307,62 @@ onMounted(() => {
         <span>{{ total }} records</span>
       </div>
     </SketchCard>
+
+    <a-modal
+      v-model:open="userModalOpen"
+      :title="isEditingUser ? '编辑用户' : '新增用户'"
+      :confirm-loading="savingUser"
+      :ok-text="isEditingUser ? '保存' : '创建'"
+      cancel-text="取消"
+      @ok="submitUser"
+    >
+      <div class="user-modal-form">
+        <label class="user-modal-field">
+          <span>账号</span>
+          <SketchInput
+            v-model:value="userForm.userAccount"
+            :disabled="isEditingUser"
+            :maxlength="32"
+            placeholder="登录账号，至少 4 位"
+            aria-label="用户账号"
+          />
+        </label>
+        <label class="user-modal-field">
+          <span>用户名</span>
+          <SketchInput
+            v-model:value="userForm.userName"
+            :maxlength="20"
+            show-count
+            placeholder="展示名称"
+            aria-label="用户名"
+          />
+        </label>
+        <label class="user-modal-field">
+          <span>角色</span>
+          <a-select
+            v-model:value="userForm.userRole"
+            :options="roleOptions"
+            style="width: 100%"
+            aria-label="用户角色"
+          />
+        </label>
+        <label class="user-modal-field">
+          <span>简介</span>
+          <SketchTextarea
+            v-model:value="userForm.userProfile"
+            :rows="3"
+            :maxlength="200"
+            show-count
+            resize="none"
+            placeholder="选填"
+            aria-label="用户简介"
+          />
+        </label>
+        <p v-if="!isEditingUser" class="user-modal-hint">
+          新用户默认密码为 12345678，请提醒用户登录后尽快修改。
+        </p>
+      </div>
+    </a-modal>
   </div>
 </template>
 
@@ -211,8 +372,49 @@ onMounted(() => {
   font-size: 12px;
 }
 
+#userManagePage :deep(.user-toolbar) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+#userManagePage :deep(.user-toolbar .admin-filter-form) {
+  min-width: 0;
+  flex: 1;
+}
+
 :deep(.user-table-avatar img) {
   border-radius: var(--cl-radius-sm);
   object-fit: cover;
+}
+
+.user-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.user-modal-field {
+  display: block;
+}
+
+.user-modal-field > span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.user-modal-hint {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px dashed var(--cl-border-strong);
+  color: var(--cl-muted);
+  font-size: 11px;
+  line-height: 1.6;
 }
 </style>

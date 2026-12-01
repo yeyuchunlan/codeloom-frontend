@@ -246,8 +246,9 @@ import {
   cancelChatToGenCode,
 } from '@/api/appController'
 import { listAppChatHistory } from '@/api/chatHistoryController'
+import { downloadAppZip } from '@/api/manual/download'
+import { openBuildStatusStream, openChatStream } from '@/api/manual/stream'
 import { CodeGenTypeEnum } from '@/utils/codeGenTypes'
-import request from '@/request'
 
 import AppDetailModal from '@/components/AppDetailModal.vue'
 import DeploySuccessModal from '@/components/DeploySuccessModal.vue'
@@ -259,7 +260,7 @@ import type { ChatActionPart, ChatMessage, ChatTextPart, ChatThinkingPart } from
 import { historyTextToParts } from '@/utils/chatActionMarker'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
-import { API_BASE_URL, getStaticPreviewUrl } from '@/config/env'
+import { getStaticPreviewUrl } from '@/config/env'
 import { VisualEditor, type ElementInfo } from '@/utils/visualEditor'
 
 import { Pencil, X } from 'lucide-vue-next'
@@ -907,20 +908,9 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
   const roundAtStart = currentRound
 
   try {
-    // 获取 axios 配置的 baseURL
-    const baseURL = request.defaults.baseURL || API_BASE_URL
-
-    // 构建URL参数
-    const params = new URLSearchParams({
-      appId: String(appId.value ?? ''),
+    eventSource = openChatStream({
+      appId: appId.value ?? '',
       message: userMessage,
-    })
-
-    const url = `${baseURL}/app/chat/gen/code?${params}`
-
-    // 创建 EventSource 连接
-    eventSource = new EventSource(url, {
-      withCredentials: true,
     })
     currentChatSource = eventSource
 
@@ -1172,11 +1162,7 @@ const handleBuildStatus = (status: API.BuildStatusVO) => {
 const subscribeBuildStatus = () => {
   if (!appId.value || !isVueProject.value) return
   closeBuildStatusStream()
-  const baseURL = request.defaults.baseURL || API_BASE_URL
-  const url = `${baseURL}/app/build/status/stream?appId=${appId.value}`
-  const eventSource = new EventSource(url, {
-    withCredentials: true,
-  })
+  const eventSource = openBuildStatusStream(appId.value)
   buildEventSource = eventSource
   eventSource.addEventListener('status', (event) => {
     try {
@@ -1264,8 +1250,7 @@ const downloadCode = async () => {
   if (!appId.value) return
   downloading.value = true
   try {
-    const res = await request.get(`/app/download/${appId.value}`, { responseType: 'blob' })
-    const blob = res.data as Blob
+    const blob = await downloadAppZip(appId.value)
     // 后端出错时返回 HTTP 200 的 JSON，成功才是 zip
     if (blob.type === 'application/json') {
       const json = JSON.parse(await blob.text())

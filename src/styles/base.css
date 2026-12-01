@@ -16,6 +16,8 @@ body {
   min-width: 320px;
   min-height: 100vh;
   overflow-x: hidden;
+  /* 实际滚动容器是 body：预留滚动条槽位，弹窗锁定滚动时内容宽度不跳变 */
+  scrollbar-gutter: stable;
   background: var(--cl-bg);
   color: var(--cl-ink);
   font-family: var(--cl-font-sans);
@@ -24,6 +26,12 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+/* Ant Design 弹窗会动态注入 html body { width: calc(100% - 滚动条) }；
+   与 scrollbar-gutter 叠加会二次缩窄，强制保持 body 默认宽度 */
+html body {
+  width: auto !important;
 }
 
 #app {

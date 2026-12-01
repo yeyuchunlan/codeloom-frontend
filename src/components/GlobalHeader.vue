@@ -11,7 +11,6 @@ const loginUserStore = useLoginUserStore()
 const router = useRouter()
 const route = useRoute()
 const selectedKeys = ref<string[]>(['/'])
-const isAdmin = computed(() => Boolean(route.meta.admin))
 
 watch(
   () => route.path,
@@ -81,7 +80,7 @@ const goToLogin = () => {
 
 <template>
   <header class="site-header">
-    <div class="site-header__inner cl-container" :class="{ 'site-header__inner--wide': isAdmin }">
+    <div class="site-header__inner cl-container">
       <RouterLink to="/" class="site-brand" aria-label="CodeLoom 首页">
         <BrandLogo />
       </RouterLink>
@@ -118,10 +117,6 @@ const goToLogin = () => {
   min-height: var(--cl-header-height);
   align-items: center;
   gap: 24px;
-}
-
-.site-header__inner--wide {
-  width: min(calc(100% - 64px), 1680px);
 }
 
 .site-brand {

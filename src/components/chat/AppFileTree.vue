@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { ChevronRight, FileText, Folder } from 'lucide-vue-next'
-import request from '@/request'
+import { getFileTree } from '@/api/appFileController'
 
 interface FileNode {
   name: string
@@ -62,13 +62,13 @@ const load = async (force = false) => {
   const token = ++loadToken
   loading.value = true
   try {
-    const res = await request.get('/app/files/tree', { params: { appId: props.appId } })
+    const res = await getFileTree({ appId: props.appId as unknown as number })
     if (token !== loadToken) return
     if (res.data.code !== 0) {
       message.error(res.data.message || '加载文件列表失败')
       return
     }
-    nodes.value = (res.data.data || []) as FileNode[]
+    nodes.value = (res.data.data || []) as unknown as FileNode[]
     loaded.value = true
   } catch (error) {
     if (token === loadToken) {
