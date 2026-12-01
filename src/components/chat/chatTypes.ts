@@ -1,0 +1,35 @@
+export type ChatActionState = 'pending' | 'done' | 'failed'
+
+export interface ChatTextPart {
+  kind: 'text'
+  text: string
+}
+
+export interface ChatThinkingPart {
+  kind: 'thinking'
+  text: string
+}
+
+export interface ChatActionPart {
+  kind: 'action'
+  /** 动作类型：write / modify / delete / read / list / image / illustration / logo / search / other */
+  action: string
+  summary: string
+  path?: string
+  size?: number
+  /** live 消息才有；历史解析出来的为 undefined（视为已完成） */
+  state?: ChatActionState
+  /** live 消息才有，用于 pending→done 原位替换 */
+  id?: string
+  name?: string
+}
+
+export type ChatPart = ChatTextPart | ChatThinkingPart | ChatActionPart
+
+export interface ChatMessage {
+  type: 'user' | 'ai'
+  parts: ChatPart[]
+  loading?: boolean
+  streaming?: boolean
+  createTime?: string
+}

@@ -1,0 +1,297 @@
+<script setup lang="ts">
+import { onUnmounted, ref } from 'vue'
+import { message } from 'ant-design-vue'
+import { FileText } from 'lucide-vue-next'
+import request from '@/request'
+
+const props = defineProps<{
+  appId: string | number
+}>()
+
+const currentPath = ref('')
+const displayText = ref('')
+const loading = ref(false)
+const isPlaying = ref(false)
+
+let batchTimer: number | null = null
+let pendingPath: string | null = null
+let controller: AbortController | null = null
+let fetchToken = 0
+let rafId: number | null = null
+let idleWaiters: Array<() => void> = []
+
+const isIdle = () => batchTimer === null && pendingPath === null && !loading.value && !isPlaying.value
+
+const checkIdle = () => {
+  if (!isIdle()) return
+  const waiters = idleWaiters
+  idleWaiters = []
+  waiters.forEach((resolve) => resolve())
+}
+
+const whenIdle = (): Promise<void> => {
+  if (isIdle()) return Promise.resolve()
+  return new Promise((resolve) => idleWaiters.push(resolve))
+}
+
+const stopAnimation = () => {
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId)
+    rafId = null
+  }
+  isPlaying.value = false
+}
+
+const cancelAuto = () => {
+  if (batchTimer !== null) {
+    clearTimeout(batchTimer)
+    batchTimer = null
+  }
+  pendingPath = null
+  controller?.abort()
+  controller = null
+  checkIdle()
+}
+
+const haltPlayback = () => {
+  cancelAuto()
+  stopAnimation()
+  checkIdle()
+}
+
+const clearViewer = () => {
+  cancelAuto()
+  stopAnimation()
+  currentPath.value = ''
+  displayText.value = ''
+  checkIdle()
+}
+
+const clearIfPath = (path: string) => {
+  if (currentPath.value === path) {
+    clearViewer()
+  }
+}
+
+const isShowing = (path: string) => currentPath.value === path
+
+interface FileContentBody {
+  code: number
+  message?: string
+  data?: { content?: string }
+}
+
+const fetchContent = async (path: string): Promise<string | null> => {
+  controller?.abort()
+  const localController = new AbortController()
+  controller = localController
+  const token = ++fetchToken
+  loading.value = true
+  try {
+    const res = await request.get('/app/files/content', {
+      params: { appId: props.appId, path },
+      signal: localController.signal,
+    })
+    if (token !== fetchToken) return null
+    const body = res.data as FileContentBody
+    if (body.code !== 0 || !body.data) {
+      message.error(body.message || '读取文件失败')
+      return null
+    }
+    return String(body.data.content ?? '')
+  } catch (error) {
+    const info = error as { code?: string; name?: string } | null
+    if (info?.code === 'ERR_CANCELED' || info?.name === 'CanceledError') {
+      return null
+    }
+    if (token === fetchToken) {
+      message.error('读取文件失败')
+    }
+    return null
+  } finally {
+    if (token === fetchToken) {
+      loading.value = false
+      controller = null
+    }
+    checkIdle()
+  }
+}
+
+const openFile = async (path: string) => {
+  cancelAuto()
+  stopAnimation()
+  const text = await fetchContent(path)
+  if (text === null) return
+  currentPath.value = path
+  displayText.value = text
+}
+
+const runPending = async () => {
+  const path = pendingPath
+  pendingPath = null
+  if (!path) {
+    checkIdle()
+    return
+  }
+  const text = await fetchContent(path)
+  if (text === null) {
+    checkIdle()
+    return
+  }
+  currentPath.value = path
+  startPlayback(text)
+}
+
+const queuePlay = (path: string) => {
+  pendingPath = path
+  if (batchTimer !== null) {
+    clearTimeout(batchTimer)
+  }
+  batchTimer = window.setTimeout(() => {
+    batchTimer = null
+    void runPending()
+  }, 300)
+}
+
+const flushPlayback = () => {
+  if (batchTimer !== null) {
+    clearTimeout(batchTimer)
+    batchTimer = null
+  }
+  if (pendingPath) {
+    void runPending()
+  }
+}
+
+const finishPlayback = (text: string) => {
+  stopAnimation()
+  displayText.value = text
+  checkIdle()
+}
+
+const startPlayback = (text: string) => {
+  stopAnimation()
+  displayText.value = ''
+  isPlaying.value = true
+  const total = text.length
+  if (total === 0) {
+    finishPlayback(text)
+    return
+  }
+  const startedAt = Date.now()
+  const chunkSize = Math.max(1, Math.ceil(total / 120))
+  let revealed = 0
+  const tick = () => {
+    rafId = null
+    if (!isPlaying.value) return
+    revealed = Math.min(total, revealed + chunkSize)
+    displayText.value = text.slice(0, revealed)
+    const overtime = Date.now() - startedAt > 2000
+    if (revealed < total && !overtime) {
+      rafId = requestAnimationFrame(tick)
+    } else {
+      finishPlayback(text)
+    }
+  }
+  rafId = requestAnimationFrame(tick)
+}
+
+onUnmounted(() => {
+  cancelAuto()
+  stopAnimation()
+})
+
+defineExpose({
+  currentPath,
+  isPlaying,
+  whenIdle,
+  openFile,
+  queuePlay,
+  flushPlayback,
+  cancelAuto,
+  haltPlayback,
+  clearIfPath,
+  isShowing,
+})
+</script>
+
+<template>
+  <div class="code-viewer">
+    <div v-if="!currentPath" class="code-viewer__empty">
+      <FileText aria-hidden="true" />
+      <p>生成后这里显示项目文件</p>
+    </div>
+    <template v-else>
+      <div class="code-viewer__head">
+        <span class="code-viewer__path">{{ currentPath }}</span>
+      </div>
+      <pre class="code-viewer__body cl-scroll"><code>{{ displayText }}</code></pre>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.code-viewer {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  background: #fbfaf7;
+}
+
+.code-viewer__empty {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--cl-muted);
+  font-size: 12px;
+}
+
+.code-viewer__empty svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.3;
+}
+
+.code-viewer__head {
+  display: flex;
+  min-height: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 10px;
+  border-bottom: 1px dashed var(--cl-border);
+  font-family: var(--cl-font-mono);
+  font-size: 11px;
+}
+
+.code-viewer__path {
+  overflow: hidden;
+  color: var(--cl-muted-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code-viewer__body {
+  min-height: 0;
+  flex: 1;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  color: var(--cl-ink);
+  font-family: var(--cl-font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+.code-viewer__body code {
+  font-family: inherit;
+  white-space: pre;
+}
+</style>
