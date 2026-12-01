@@ -781,6 +781,13 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
+  animation: grid-enter var(--cl-duration-fast) var(--cl-ease);
+}
+
+@keyframes grid-enter {
+  from {
+    opacity: 0;
+  }
 }
 
 .project-skeleton {

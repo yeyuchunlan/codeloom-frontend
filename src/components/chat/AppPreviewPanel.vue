@@ -20,6 +20,7 @@ const props = defineProps<{
   isEditMode: boolean
   buildStatus?: API.BuildStatusVO
   codeGenType?: string
+  previewUpdated?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -255,7 +256,7 @@ defineExpose({
         <template v-else>
           <iframe
             :src="previewUrl"
-            class="preview-iframe"
+            :class="['preview-iframe', { 'preview-iframe--refreshed': previewUpdated }]"
             title="AI 生成应用的实时预览"
             frameborder="0"
             @load="emit('iframe-load')"
@@ -264,6 +265,9 @@ defineExpose({
             <SketchSpinner :size="22" label="正在生成网站" />
             <span>正在生成网站，完成后自动刷新预览</span>
           </div>
+          <Transition name="preview-updated">
+            <span v-if="previewUpdated" class="preview-updated-tag">预览已更新</span>
+          </Transition>
         </template>
       </div>
 
@@ -437,6 +441,40 @@ defineExpose({
   border: 1px solid var(--cl-border);
   border-radius: var(--cl-radius-sm);
   background: #ffffff;
+}
+
+.preview-iframe--refreshed {
+  animation: preview-refresh var(--cl-duration-fast) var(--cl-ease);
+}
+
+@keyframes preview-refresh {
+  from {
+    opacity: 0;
+  }
+}
+
+.preview-updated-tag {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 3;
+  padding: 4px 10px;
+  border: 1px dashed var(--cl-border-strong);
+  border-radius: var(--cl-radius-pill);
+  background: rgba(251, 250, 247, 0.94);
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.preview-updated-enter-active,
+.preview-updated-leave-active {
+  transition: opacity var(--cl-duration-fast) var(--cl-ease);
+}
+
+.preview-updated-enter-from,
+.preview-updated-leave-to {
+  opacity: 0;
 }
 
 .preview-overlay {

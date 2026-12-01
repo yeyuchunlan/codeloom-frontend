@@ -33,4 +33,6 @@ export interface ChatMessage {
   loading?: boolean
   streaming?: boolean
   createTime?: string
+  /** 本会话实时创建：仅用于首挂载入场动画，历史回放不置位 */
+  entering?: boolean
 }

@@ -32,38 +32,52 @@
         </header>
 
         <!-- 消息区域 -->
-        <div
-          ref="messagesContainer"
-          class="messages-container cl-scroll"
-          aria-label="对话消息列表"
-        >
-          <!-- 加载更多按钮 -->
-          <div v-if="hasMoreHistory" class="load-more-container">
-            <SketchButton
-              variant="link"
-              size="small"
-              :loading="loadingHistory"
-              @click="loadMoreHistory"
-            >
-              加载更多历史消息
-            </SketchButton>
-          </div>
-          <div v-if="historyLoaded && messages.length === 0" class="chat-empty">
-            <SketchEmptyState
-              compact
-              title="开始描述你的应用"
-              description="描述你想生成的页面，AI 会在这里回复。"
+        <div class="messages-wrap">
+          <div
+            ref="messagesContainer"
+            class="messages-container cl-scroll"
+            aria-label="对话消息列表"
+          >
+            <!-- 加载更多按钮 -->
+            <div v-if="hasMoreHistory" class="load-more-container">
+              <SketchButton
+                variant="link"
+                size="small"
+                :loading="loadingHistory"
+                @click="loadMoreHistory"
+              >
+                加载更多历史消息
+              </SketchButton>
+            </div>
+            <div v-if="historyLoaded && messages.length === 0" class="chat-empty">
+              <SketchEmptyState
+                compact
+                title="开始描述你的应用"
+                description="描述你想生成的页面，AI 会在这里回复。"
+              />
+            </div>
+            <ChatMessageItem
+              v-for="message in messages"
+              :key="message.key"
+              :message="message"
+              :user-avatar="loginUserStore.loginUser.userAvatar"
+              :user-name="loginUserStore.loginUser.userName"
+              @open-file="onOpenFile"
+              @open-dir="onOpenDir"
             />
+            <div ref="messagesEnd" class="messages-end" aria-hidden="true"></div>
           </div>
-          <ChatMessageItem
-            v-for="message in messages"
-            :key="message.key"
-            :message="message"
-            :user-avatar="loginUserStore.loginUser.userAvatar"
-            :user-name="loginUserStore.loginUser.userName"
-            @open-file="onOpenFile"
-            @open-dir="onOpenDir"
-          />
+          <Transition name="scroll-latest">
+            <button
+              v-if="showScrollLatest"
+              type="button"
+              class="scroll-latest-btn"
+              @click="scrollToBottom"
+            >
+              <ArrowDown class="scroll-latest-btn__icon" aria-hidden="true" />
+              回到最新
+            </button>
+          </Transition>
         </div>
 
         <ChatComposer
@@ -88,6 +102,7 @@
         :is-edit-mode="isEditMode"
         :build-status="buildStatus"
         :code-gen-type="appInfo?.codeGenType"
+        :preview-updated="previewUpdated"
         @toggle-edit="toggleEditMode"
         @open-new="openInNewTab"
         @iframe-load="onIframeLoad"
@@ -273,7 +288,7 @@ import SketchTag from '@/components/ui/SketchTag.vue'
 import { getStaticPreviewUrl } from '@/config/env'
 import { VisualEditor, type ElementInfo } from '@/utils/visualEditor'
 
-import { Pencil, X } from 'lucide-vue-next'
+import { ArrowDown, Pencil, X } from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
@@ -295,6 +310,10 @@ let stopFinalizedRound = 0
 let currentChatSource: EventSource | null = null
 let activeRoundAiIndex: number | null = null
 const messagesContainer = ref<HTMLElement>()
+const messagesEnd = ref<HTMLElement>()
+const atMessagesBottom = ref(true)
+const showScrollLatest = computed(() => isGenerating.value && !atMessagesBottom.value)
+let messagesEndObserver: IntersectionObserver | null = null
 
 // 对话历史相关
 const loadingHistory = ref(false)
@@ -306,6 +325,9 @@ const historyLoaded = ref(false)
 const previewUrl = ref('')
 const previewReady = ref(false)
 const previewPanel = ref<InstanceType<typeof AppPreviewPanel>>()
+const previewUpdated = ref(false)
+let pendingPreviewRefresh = false
+let previewUpdatedTimer: number | null = null
 
 // 回合与自动切换状态
 interface SwitchIntent {
@@ -528,6 +550,7 @@ const sendInitialMessage = async (prompt: string) => {
   messages.value.push({
     key: nextLocalMessageKey(),
     type: 'user',
+    entering: true,
     parts: [{ kind: 'text', text: prompt }],
   })
 
@@ -536,6 +559,7 @@ const sendInitialMessage = async (prompt: string) => {
   messages.value.push({
     key: nextLocalMessageKey(),
     type: 'ai',
+    entering: true,
     parts: [],
     loading: true,
     streaming: true,
@@ -579,6 +603,7 @@ const sendMessage = async () => {
   messages.value.push({
     key: nextLocalMessageKey(),
     type: 'user',
+    entering: true,
     parts: [{ kind: 'text', text: finalMessage }],
   })
 
@@ -595,6 +620,7 @@ const sendMessage = async () => {
   messages.value.push({
     key: nextLocalMessageKey(),
     type: 'ai',
+    entering: true,
     parts: [],
     loading: true,
     streaming: true,
@@ -945,6 +971,10 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
     const refreshAfterGeneration = () => {
       setTimeout(async () => {
         if (isGenerating.value || roundAtStart !== roundSeq) return
+        // 非 Vue 正常完成经 fetchAppInfo 刷新预览：仅在已有旧预览且本轮有代码变更时提示
+        if (!isVueProject.value && roundCodeChanged && previewUrl.value !== '') {
+          pendingPreviewRefresh = true
+        }
         await fetchAppInfo(false)
         subscribeBuildStatus()
         previewPanel.value?.reloadTree()
@@ -1114,6 +1144,9 @@ const stopFinally = () => {
   previewPanel.value?.reloadTree()
   // 非 Vue 项目跳过 fetchAppInfo 后预览不会自动刷新，这里手动重建 iframe
   if (!isVueProject.value) {
+    if (previewUrl.value !== '') {
+      pendingPreviewRefresh = true
+    }
     updatePreview()
   }
   isGenerating.value = false
@@ -1168,6 +1201,9 @@ const handleBuildStatus = (status: API.BuildStatusVO) => {
     buildWatchdog = null
   }
   if (status.status === 'success') {
+    if (previewUrl.value !== '') {
+      pendingPreviewRefresh = true
+    }
     updatePreview()
     closeBuildStatusStream()
     if (pendingSwitch && !pendingSwitch.used && pendingSwitch.round === currentRound) {
@@ -1354,6 +1390,17 @@ const openDeployedSite = () => {
 // iframe加载完成
 const onIframeLoad = () => {
   previewReady.value = true
+  if (pendingPreviewRefresh) {
+    pendingPreviewRefresh = false
+    previewUpdated.value = true
+    if (previewUpdatedTimer !== null) {
+      clearTimeout(previewUpdatedTimer)
+    }
+    previewUpdatedTimer = window.setTimeout(() => {
+      previewUpdated.value = false
+      previewUpdatedTimer = null
+    }, 2000)
+  }
   const iframe = document.querySelector('.preview-iframe') as HTMLIFrameElement
   if (iframe) {
     visualEditor.init(iframe)
@@ -1425,6 +1472,15 @@ onMounted(() => {
   if (window.innerWidth < 1180) {
     inspectorCollapsed.value = true
   }
+  if (messagesContainer.value && messagesEnd.value) {
+    messagesEndObserver = new IntersectionObserver(
+      ([entry]) => {
+        atMessagesBottom.value = entry.isIntersecting
+      },
+      { root: messagesContainer.value, rootMargin: '0px 0px 48px 0px' },
+    )
+    messagesEndObserver.observe(messagesEnd.value)
+  }
 })
 
 // 生成期间禁止离开：切走会断开 SSE，后端随之取消流、AI 回复不落库，故拦截应用内跳转
@@ -1452,6 +1508,12 @@ onUnmounted(() => {
   activeTyping?.stop()
   activeTyping = null
   previewPanel.value?.cancelViewerAutoPlay()
+  messagesEndObserver?.disconnect()
+  messagesEndObserver = null
+  if (previewUpdatedTimer !== null) {
+    clearTimeout(previewUpdatedTimer)
+    previewUpdatedTimer = null
+  }
   window.removeEventListener('message', handleIframeMessage)
 })
 </script>
@@ -1558,6 +1620,60 @@ onUnmounted(() => {
   flex: 1;
   padding: 20px 18px;
   overflow-y: auto;
+}
+
+.messages-wrap {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.messages-end {
+  height: 1px;
+}
+
+.scroll-latest-btn {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1px dashed var(--cl-border-strong);
+  border-radius: var(--cl-radius-pill);
+  background: var(--cl-surface);
+  box-shadow: 0 2px 10px rgba(34, 34, 34, 0.08);
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+
+.scroll-latest-btn:hover {
+  border-style: solid;
+  color: var(--cl-ink);
+}
+
+.scroll-latest-btn__icon {
+  width: 13px;
+  height: 13px;
+}
+
+.scroll-latest-enter-active,
+.scroll-latest-leave-active {
+  transition:
+    opacity var(--cl-duration-fast) var(--cl-ease),
+    transform var(--cl-duration-fast) var(--cl-ease);
+}
+
+.scroll-latest-enter-from,
+.scroll-latest-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 4px);
 }
 
 .load-more-container {

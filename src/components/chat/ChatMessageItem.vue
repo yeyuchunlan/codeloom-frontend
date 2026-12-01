@@ -75,7 +75,7 @@ const onChipClick = (part: ChatActionPart) => {
 </script>
 
 <template>
-  <div class="message-item">
+  <div class="message-item" :class="{ 'is-entering': message.entering }">
     <div v-if="message.type === 'user'" class="user-message">
       <div class="message-content user-message__content">{{ userText }}</div>
       <div class="message-avatar">
@@ -134,6 +134,27 @@ const onChipClick = (part: ChatActionPart) => {
   margin-bottom: 22px;
 }
 
+.message-item.is-entering {
+  animation: message-enter var(--cl-duration-fast) var(--cl-ease) both;
+}
+
+.message-item.is-entering .action-chip {
+  animation: chip-enter 120ms var(--cl-ease) both;
+}
+
+@keyframes message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes chip-enter {
+  from {
+    opacity: 0;
+  }
+}
+
 .thinking-block {
   margin-bottom: 8px;
   padding: 4px 10px;
@@ -154,6 +175,16 @@ const onChipClick = (part: ChatActionPart) => {
   overflow-y: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.thinking-block[open] .thinking-block__body {
+  animation: thinking-fade 120ms var(--cl-ease);
+}
+
+@keyframes thinking-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 .user-message {
