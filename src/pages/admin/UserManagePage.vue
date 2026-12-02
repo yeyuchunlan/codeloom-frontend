@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { message } from 'ant-design-vue'
+import { Modal, message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import { Plus, Search } from 'lucide-vue-next'
+import { listAppVoByPageByAdmin } from '@/api/appController'
 import { addUser, deleteUser, listUserVoByPage, updateUser } from '@/api/userController.ts'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
@@ -97,6 +98,29 @@ const doTableChange = (page: { current: number; pageSize: number }) => {
 const doSearch = () => {
   searchParams.pageNum = 1
   fetchData()
+}
+
+const confirmDelete = async (record: API.UserVO) => {
+  if (!record.id) {
+    return
+  }
+  const res = await listAppVoByPageByAdmin({ pageNum: 1, pageSize: 1, userId: record.id })
+  if (res.data.code !== 0) {
+    message.error('查询名下应用数量失败')
+    return
+  }
+  const appCount = res.data.data?.totalRow ?? 0
+  Modal.confirm({
+    title: '删除用户',
+    content:
+      appCount > 0
+        ? `将同时删除该用户名下 ${appCount} 个应用及全部对话、事件记录，确定继续？`
+        : '确定删除该用户吗？',
+    okText: '删除',
+    okButtonProps: { danger: true },
+    cancelText: '取消',
+    onOk: () => doDelete(String(record.id)),
+  })
 }
 
 const doDelete = async (id: string) => {
@@ -287,7 +311,7 @@ onMounted(() => {
               <SketchButton size="small" @click="openEditUser(record)">
                 编辑
               </SketchButton>
-              <SketchButton variant="danger" size="small" @click="doDelete(record.id)">
+              <SketchButton variant="danger" size="small" @click="confirmDelete(record)">
                 删除
               </SketchButton>
             </div>
