@@ -98,4 +98,13 @@ const routeTransitionEnabled = computed(() => !isWorkspace.value && !prevWorkspa
     overflow: visible;
   }
 }
+
+@media (max-width: 768px) {
+  .app-shell--workspace,
+  .app-main--workspace {
+    height: var(--cl-vv-height, 100dvh);
+    min-height: 0;
+    overflow: hidden;
+  }
+}
 </style>

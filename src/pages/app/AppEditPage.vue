@@ -578,4 +578,10 @@ onMounted(() => {
     min-height: 44px;
   }
 }
+
+@media (max-width: 768px) {
+  .edit-page {
+    padding-block: 24px 48px;
+  }
+}
 </style>

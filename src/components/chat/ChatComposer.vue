@@ -115,4 +115,25 @@ const onKeydown = (event: KeyboardEvent) => {
     display: none;
   }
 }
+
+@media (max-width: 768px) {
+  .input-container {
+    padding: 10px 12px calc(12px + var(--cl-safe-bottom));
+  }
+
+  .composer-input :deep(.sketch-textarea__control) {
+    padding: 10px 52px 26px 12px;
+    font-size: 16px;
+  }
+
+  .input-actions {
+    right: 6px;
+    bottom: 6px;
+  }
+
+  .input-actions :deep(.sketch-button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 </style>

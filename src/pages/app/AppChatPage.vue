@@ -1,5 +1,5 @@
 <template>
-  <div id="appChatPage">
+  <div id="appChatPage" :class="`mobile-view--${mobileView}`">
     <AppChatToolbar
       :app="appInfo"
       :app-id="appId ?? ''"
@@ -17,6 +17,28 @@
       @deploy="deployApp"
       @toggle-inspector="toggleInspector"
     />
+
+    <nav class="mobile-view-switch" aria-label="移动端视图切换">
+      <button
+        type="button"
+        class="mobile-view-switch__btn"
+        :class="{ 'mobile-view-switch__btn--active': mobileView === 'chat' }"
+        :aria-pressed="mobileView === 'chat'"
+        @click="switchMobileView('chat')"
+      >
+        对话
+      </button>
+      <button
+        type="button"
+        class="mobile-view-switch__btn"
+        :class="{ 'mobile-view-switch__btn--active': mobileView === 'workspace' }"
+        :aria-pressed="mobileView === 'workspace'"
+        @click="switchMobileView('workspace')"
+      >
+        工作区
+        <span v-if="workspaceDot" class="mobile-view-switch__dot" aria-hidden="true"></span>
+      </button>
+    </nav>
 
     <div class="main-content" :class="{ 'main-content--inspector-collapsed': inspectorCollapsed }">
       <section class="chat-section" aria-label="AI 对话">
@@ -257,7 +279,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick, onUnmounted, computed } from 'vue'
+import { ref, onMounted, nextTick, onUnmounted, computed, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { useLoginUserStore } from '@/stores/loginUser'
@@ -328,6 +350,25 @@ const previewPanel = ref<InstanceType<typeof AppPreviewPanel>>()
 const previewUpdated = ref(false)
 let pendingPreviewRefresh = false
 let previewUpdatedTimer: number | null = null
+
+// 移动端视图切换与软键盘高度同步
+const mobileView = ref<'chat' | 'workspace'>('chat')
+const workspaceDot = ref(false)
+let viewportCleanup: (() => void) | null = null
+
+const switchMobileView = (view: 'chat' | 'workspace') => {
+  mobileView.value = view
+  if (view === 'workspace') {
+    workspaceDot.value = false
+  }
+}
+
+// 对话视图下出现新预览时，在工作区按钮上给出提示
+watch(previewUrl, (url, prev) => {
+  if (url && url !== prev && mobileView.value === 'chat') {
+    workspaceDot.value = true
+  }
+})
 
 // 回合与自动切换状态
 interface SwitchIntent {
@@ -782,11 +823,13 @@ const onFilePicked = () => {
 
 const onOpenFile = (path: string) => {
   userPickedTab = true
+  switchMobileView('workspace')
   void previewPanel.value?.openFile(path)
 }
 
 const onOpenDir = (path: string) => {
   userPickedTab = true
+  switchMobileView('workspace')
   void previewPanel.value?.openDir(path)
 }
 
@@ -1308,6 +1351,25 @@ const scrollToBottom = () => {
   el.scrollTop = el.scrollHeight
 }
 
+// 软键盘弹起时用 visualViewport 高度撑住工作台，避免输入框被顶出屏幕
+const setupViewportSync = () => {
+  const vv = window.visualViewport
+  if (!vv) return
+  const root = document.documentElement
+  const sync = () => {
+    root.style.setProperty('--cl-vv-height', `${vv.height}px`)
+    if (atMessagesBottom.value) {
+      void nextTick().then(scrollToBottom)
+    }
+  }
+  vv.addEventListener('resize', sync)
+  sync()
+  viewportCleanup = () => {
+    vv.removeEventListener('resize', sync)
+    root.style.removeProperty('--cl-vv-height')
+  }
+}
+
 // 下载应用代码 ZIP
 const downloadCode = async () => {
   if (!appId.value) return
@@ -1468,6 +1530,7 @@ const handleIframeMessage = (event: MessageEvent) => {
 // 页面加载时获取应用信息
 onMounted(() => {
   fetchAppInfo()
+  setupViewportSync()
   window.addEventListener('message', handleIframeMessage)
   if (window.innerWidth < 1180) {
     inspectorCollapsed.value = true
@@ -1515,6 +1578,8 @@ onUnmounted(() => {
     previewUpdatedTimer = null
   }
   window.removeEventListener('message', handleIframeMessage)
+  viewportCleanup?.()
+  viewportCleanup = null
 })
 </script>
 
@@ -1999,6 +2064,111 @@ onUnmounted(() => {
 
   .chat-section {
     height: 76dvh;
+  }
+}
+
+/* 移动端：一个屏幕一个视图 */
+.mobile-view-switch {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  #appChatPage {
+    height: var(--cl-vv-height, 100dvh);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .mobile-view-switch {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--cl-border);
+    background: var(--cl-surface);
+  }
+
+  .mobile-view-switch__btn {
+    display: inline-flex;
+    min-height: 44px;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid transparent;
+    border-radius: var(--cl-radius-sm);
+    background: transparent;
+    color: var(--cl-muted-strong);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .mobile-view-switch__btn--active {
+    border-color: var(--cl-border);
+    background: var(--cl-subtle);
+    color: var(--cl-ink);
+  }
+
+  .mobile-view-switch__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cl-ink);
+  }
+
+  .main-content,
+  .main-content--inspector-collapsed {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .chat-section {
+    height: auto;
+    min-height: 0;
+    flex: 1;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .mobile-view--chat :deep(.preview-section) {
+    display: none;
+  }
+
+  .mobile-view--workspace .chat-section {
+    display: none;
+  }
+
+  .chat-section .pane-heading {
+    display: none;
+  }
+
+  .messages-container {
+    padding: 14px 12px;
+  }
+
+  .inspector-section {
+    top: 0;
+    right: 0;
+    left: 0;
+    width: 100%;
+    z-index: 100;
+    padding-top: var(--cl-safe-top);
+    padding-bottom: var(--cl-safe-bottom);
+    border-left: 0;
+    box-shadow: none;
+  }
+
+  .inspector-scrim {
+    z-index: 95;
+    inset: 0;
+  }
+
+  .inspector-header :deep(.sketch-button) {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 </style>

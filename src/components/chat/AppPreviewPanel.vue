@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { ExternalLink, Pencil } from 'lucide-vue-next'
+import { ExternalLink, FolderTree, Pencil } from 'lucide-vue-next'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchSpinner from '@/components/ui/SketchSpinner.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
@@ -64,6 +64,9 @@ const toggleTree = () => {
 const onTreeOpen = async (path: string) => {
   emit('file-picked', path)
   await viewerRef.value?.openFile(path)
+  if (window.matchMedia('(max-width: 768px)').matches) {
+    treeCollapsed.value = true
+  }
 }
 
 const openFile = async (path: string) => {
@@ -127,6 +130,9 @@ watch(
 )
 
 onMounted(() => {
+  if (window.matchMedia('(max-width: 768px)').matches) {
+    treeCollapsed.value = true
+  }
   if (canViewCode.value && props.appId) {
     void treeRef.value?.load()
   }
@@ -184,9 +190,13 @@ defineExpose({
           v-if="canViewCode && activeTab === 'code'"
           variant="text"
           size="small"
+          :aria-label="treeCollapsed ? '展开文件树' : '收起文件树'"
           @click="toggleTree"
         >
           {{ treeCollapsed ? '展开文件树' : '收起文件树' }}
+          <template #icon>
+            <FolderTree />
+          </template>
         </SketchButton>
         <SketchButton
           v-if="activeTab === 'preview' && isOwner && previewUrl"
@@ -556,6 +566,52 @@ defineExpose({
 
   .code-pane__tree {
     width: 160px;
+  }
+}
+
+@media (max-width: 768px) {
+  .preview-section {
+    height: auto;
+    min-height: 0;
+    flex: 1;
+  }
+
+  .pane-heading {
+    min-height: 48px;
+    justify-content: flex-end;
+    padding: 4px 12px;
+  }
+
+  .pane-heading__title {
+    display: none;
+  }
+
+  .workspace-tabs__tab {
+    min-height: 40px;
+    padding: 4px 14px;
+  }
+
+  .preview-content {
+    padding: 6px;
+  }
+
+  .preview-footer {
+    display: none;
+  }
+
+  .code-pane {
+    position: relative;
+  }
+
+  .code-pane__tree {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(78%, 280px);
+    background: #fbfaf7;
+    box-shadow: 14px 0 30px rgba(34, 34, 34, 0.12);
   }
 }
 </style>

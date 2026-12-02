@@ -408,6 +408,7 @@ onMounted(() => {
       </a-table>
 
       <div class="admin-table-note">
+        <span class="admin-mobile-hint">表格较宽，建议横屏或桌面端操作。</span>
         <span>只展示保留期内的事件，较早记录会被自动清理。</span>
         <span>{{ appTotal }} apps</span>
       </div>

@@ -54,6 +54,8 @@
   --cl-line: 1px;
   --cl-line-strong: 1.5px;
   --cl-header-height: 68px;
+  --cl-safe-top: env(safe-area-inset-top, 0px);
+  --cl-safe-bottom: env(safe-area-inset-bottom, 0px);
   --cl-sidebar-width: 224px;
   --cl-container: 1240px;
   --cl-duration-fast: 140ms;

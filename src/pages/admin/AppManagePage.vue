@@ -307,6 +307,7 @@ const deleteApp = async (id: number | undefined) => {
       </a-table>
 
       <div class="admin-table-note">
+        <span class="admin-mobile-hint">表格较宽，建议横屏或桌面端操作。</span>
         <span>精选状态对应优先级 99，操作沿用现有管理接口。</span>
         <span>{{ total }} records</span>
       </div>

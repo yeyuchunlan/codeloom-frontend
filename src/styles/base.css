@@ -9,6 +9,9 @@ html {
   overflow-x: hidden;
   background: var(--cl-bg);
   color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -230,6 +233,10 @@ svg {
   font-size: 12px;
 }
 
+.admin-mobile-hint {
+  display: none;
+}
+
 @media (max-width: 820px) {
   .admin-page {
     width: min(calc(100% - 40px), 1680px);
@@ -347,6 +354,26 @@ h2 .cl-hand-underline::after,
   .cl-page-header {
     display: block;
     margin-bottom: var(--cl-space-5);
+  }
+
+  /* 工作台用 visualViewport 高度固定，body/#app 的 100vh 会把键盘弹出后的页面撑高 */
+  body,
+  #app {
+    min-height: auto;
+  }
+
+  .admin-mobile-hint {
+    display: inline;
+    width: 100%;
+  }
+
+  .admin-table-note {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .admin-toolbar {
+    padding: 14px;
   }
 }
 

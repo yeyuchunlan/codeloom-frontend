@@ -268,6 +268,7 @@ const viewAppChat = (appId: number | undefined) => {
       </a-table>
 
       <div class="admin-table-note">
+        <span class="admin-mobile-hint">表格较宽，建议横屏或桌面端操作。</span>
         <span>对话记录用于排查生成问题，请按需查看。</span>
         <span>{{ total }} records</span>
       </div>

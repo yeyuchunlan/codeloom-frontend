@@ -919,6 +919,38 @@ onMounted(() => {
 }
 
 @media (max-width: 620px) {
+  .hero-section {
+    padding-top: 36px;
+  }
+
+  .hero-art {
+    display: none;
+  }
+
+  .hero-title {
+    font-size: clamp(38px, 11vw, 46px);
+    line-height: 1.05;
+  }
+
+  .hero-annotation {
+    margin-top: 18px;
+  }
+
+  .quick-row__items {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .quick-row__items::-webkit-scrollbar {
+    display: none;
+  }
+
+  .quick-chip {
+    flex: none;
+  }
+
   .app-grid {
     grid-template-columns: 1fr;
   }

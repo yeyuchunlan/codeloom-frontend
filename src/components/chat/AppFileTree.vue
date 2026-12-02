@@ -274,4 +274,11 @@ defineExpose({ load, insertPath, removePath, expandPath, setActivePath })
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+@media (max-width: 768px) {
+  .file-tree__row {
+    min-height: 36px;
+    padding-block: 8px;
+  }
+}
 </style>

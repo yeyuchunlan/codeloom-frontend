@@ -302,4 +302,11 @@ defineExpose({
 .code-viewer__body:focus-visible {
   outline-offset: -2px;
 }
+
+@media (max-width: 768px) {
+  .code-viewer__body {
+    font-size: 12px;
+    line-height: 1.55;
+  }
+}
 </style>

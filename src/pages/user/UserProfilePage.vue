@@ -362,4 +362,27 @@ const savePassword = async () => {
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 768px) {
+  #userProfilePage {
+    padding-block: 24px 48px;
+  }
+
+  .avatar-row {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .avatar-actions {
+    width: 100%;
+  }
+
+  .profile-actions {
+    justify-content: stretch;
+  }
+
+  .profile-actions :deep(.sketch-button) {
+    flex: 1;
+  }
+}
 </style>

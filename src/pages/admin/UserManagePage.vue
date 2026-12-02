@@ -327,6 +327,7 @@ onMounted(() => {
       </a-table>
 
       <div class="admin-table-note">
+        <span class="admin-mobile-hint">表格较宽，建议横屏或桌面端操作。</span>
         <span>用户数据来自现有管理接口，仅展示维护所需字段。</span>
         <span>{{ total }} records</span>
       </div>

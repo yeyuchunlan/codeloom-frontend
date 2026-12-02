@@ -220,4 +220,42 @@ defineProps<{
     padding: 24px;
   }
 }
+
+@media (max-width: 768px) {
+  .auth-page {
+    min-height: auto;
+    padding: 20px 14px 40px;
+  }
+
+  .auth-shell {
+    border-radius: var(--cl-radius-md);
+  }
+
+  .auth-story {
+    padding: 22px 20px 18px;
+  }
+
+  .auth-note {
+    display: none;
+  }
+
+  .auth-title {
+    margin-bottom: 8px;
+    font-size: clamp(30px, 8.5vw, 40px);
+  }
+
+  .auth-description {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .auth-panel {
+    padding: 22px 20px 28px;
+  }
+
+  .auth-panel__heading {
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+  }
+}
 </style>

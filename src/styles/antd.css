@@ -146,3 +146,15 @@
 .ant-empty .ant-empty-image {
   filter: grayscale(1);
 }
+
+@media (max-width: 768px) {
+  .ant-modal {
+    max-width: calc(100vw - 20px);
+    top: 24px;
+    padding-bottom: 24px;
+  }
+
+  .ant-modal .ant-modal-content {
+    padding: 16px;
+  }
+}

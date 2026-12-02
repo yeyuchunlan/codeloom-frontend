@@ -2,7 +2,7 @@
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { type MenuProps } from 'ant-design-vue'
-import { Activity, LayoutDashboard, MessageSquare, PanelsTopLeft, Users } from 'lucide-vue-next'
+import { Activity, LayoutDashboard, Menu, MessageSquare, PanelsTopLeft, Users } from 'lucide-vue-next'
 import { useLoginUserStore } from '@/stores/loginUser.ts'
 import BrandLogo from '@/components/BrandLogo.vue'
 import UserMenu from '@/components/UserMenu.vue'
@@ -11,11 +11,13 @@ const loginUserStore = useLoginUserStore()
 const router = useRouter()
 const route = useRoute()
 const selectedKeys = ref<string[]>(['/'])
+const menuOpen = ref(false)
 
 watch(
   () => route.path,
   (path) => {
     selectedKeys.value = [path]
+    menuOpen.value = false
   },
   { immediate: true },
 )
@@ -73,6 +75,11 @@ const handleMenuClick: MenuProps['onClick'] = (event) => {
   }
 }
 
+const onDrawerMenuClick: MenuProps['onClick'] = (event) => {
+  menuOpen.value = false
+  handleMenuClick(event)
+}
+
 const goToLogin = () => {
   router.push({ path: '/user/login', query: { redirect: route.fullPath } })
 }
@@ -81,6 +88,15 @@ const goToLogin = () => {
 <template>
   <header class="site-header">
     <div class="site-header__inner cl-container">
+      <button
+        type="button"
+        class="site-menu-toggle"
+        aria-label="打开导航菜单"
+        @click="menuOpen = true"
+      >
+        <Menu />
+      </button>
+
       <RouterLink to="/" class="site-brand" aria-label="CodeLoom 首页">
         <BrandLogo />
       </RouterLink>
@@ -100,6 +116,21 @@ const goToLogin = () => {
         <button v-else type="button" class="header-login" @click="goToLogin">登录</button>
       </div>
     </div>
+
+    <a-drawer
+      v-model:open="menuOpen"
+      placement="left"
+      :width="260"
+      title="导航"
+    >
+      <a-menu
+        v-model:selectedKeys="selectedKeys"
+        mode="inline"
+        :items="menuItems"
+        class="site-drawer-menu"
+        @click="onDrawerMenuClick"
+      />
+    </a-drawer>
   </header>
 </template>
 
@@ -236,6 +267,60 @@ const goToLogin = () => {
 
   .site-brand :deep(.brand-logo__wordmark) {
     display: none;
+  }
+}
+
+.site-menu-toggle {
+  display: none;
+}
+
+.site-drawer-menu {
+  border-inline-end: 0 !important;
+  background: transparent;
+}
+
+.site-drawer-menu :deep(.ant-menu-item) {
+  height: 44px;
+  line-height: 44px;
+}
+
+@media (max-width: 768px) {
+  .site-header {
+    padding-top: var(--cl-safe-top);
+  }
+
+  .site-header__inner {
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-height: 56px;
+  }
+
+  .site-menu-toggle {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: var(--cl-radius-sm);
+    background: transparent;
+    color: var(--cl-ink);
+    cursor: pointer;
+  }
+
+  .site-menu-toggle svg {
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.7;
+  }
+
+  .site-nav {
+    display: none;
+  }
+
+  .site-actions {
+    margin-left: auto;
   }
 }
 </style>

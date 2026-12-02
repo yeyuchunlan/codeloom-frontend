@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { MenuProps } from 'ant-design-vue'
 import {
   CloudUpload,
   Download,
   Info,
+  MoreHorizontal,
   PanelRight,
   PanelRightClose,
   RefreshCw,
@@ -42,6 +44,23 @@ const canRebuild = computed(
     !props.isGenerating &&
     ['failed', 'not_built'].includes(props.buildStatusStatus || ''),
 )
+
+const onMoreClick: MenuProps['onClick'] = ({ key }) => {
+  switch (key) {
+    case 'detail':
+      emit('show-detail')
+      break
+    case 'download':
+      emit('download')
+      break
+    case 'rebuild':
+      emit('rebuild')
+      break
+    case 'inspector':
+      emit('toggle-inspector')
+      break
+  }
+}
 </script>
 
 <template>
@@ -54,7 +73,7 @@ const canRebuild = computed(
       <div class="workspace-app-info">
         <div class="workspace-app-title">
           <h1 class="app-name">{{ app?.appName || '网站生成器' }}</h1>
-          <SketchTag v-if="app?.codeGenType" variant="dashed" size="small">
+          <SketchTag v-if="app?.codeGenType" variant="dashed" size="small" class="workspace-type-tag">
             {{ formatCodeGenType(app.codeGenType) }}
           </SketchTag>
         </div>
@@ -68,7 +87,7 @@ const canRebuild = computed(
       <SketchButton
         variant="secondary"
         size="small"
-        class="workspace-action"
+        class="workspace-action workspace-action--desktop"
         aria-label="查看应用详情"
         @click="emit('show-detail')"
       >
@@ -81,7 +100,7 @@ const canRebuild = computed(
         v-if="isOwner"
         variant="secondary"
         size="small"
-        class="workspace-action"
+        class="workspace-action workspace-action--desktop"
         aria-label="下载应用代码"
         :loading="downloading"
         @click="emit('download')"
@@ -95,7 +114,7 @@ const canRebuild = computed(
         v-if="canRebuild"
         variant="secondary"
         size="small"
-        class="workspace-action"
+        class="workspace-action workspace-action--desktop"
         aria-label="重新构建应用"
         @click="emit('rebuild')"
       >
@@ -122,7 +141,7 @@ const canRebuild = computed(
         variant="ghost"
         size="small"
         icon-only
-        class="workspace-action"
+        class="workspace-action workspace-action--desktop"
         :aria-label="inspectorCollapsed ? '展开检查器' : '收起检查器'"
         :title="inspectorCollapsed ? '展开检查器' : '收起检查器'"
         @click="emit('toggle-inspector')"
@@ -132,6 +151,41 @@ const canRebuild = computed(
           <PanelRightClose v-else />
         </template>
       </SketchButton>
+
+      <a-dropdown placement="bottomRight" :trigger="['click']">
+        <SketchButton
+          variant="secondary"
+          size="small"
+          icon-only
+          class="workspace-action workspace-action--more"
+          aria-label="更多操作"
+          title="更多操作"
+        >
+          <template #icon>
+            <MoreHorizontal />
+          </template>
+        </SketchButton>
+        <template #overlay>
+          <a-menu @click="onMoreClick">
+            <a-menu-item key="detail">
+              <Info aria-hidden="true" class="workspace-more-icon" />
+              应用详情
+            </a-menu-item>
+            <a-menu-item v-if="isOwner" key="download">
+              <Download aria-hidden="true" class="workspace-more-icon" />
+              下载代码
+            </a-menu-item>
+            <a-menu-item v-if="canRebuild" key="rebuild">
+              <RefreshCw aria-hidden="true" class="workspace-more-icon" />
+              重新构建
+            </a-menu-item>
+            <a-menu-item key="inspector">
+              <PanelRight aria-hidden="true" class="workspace-more-icon" />
+              {{ inspectorCollapsed ? '打开检查器' : '收起检查器' }}
+            </a-menu-item>
+          </a-menu>
+        </template>
+      </a-dropdown>
     </div>
   </header>
 </template>
@@ -255,6 +309,55 @@ const canRebuild = computed(
 
   .workspace-action {
     flex: none;
+  }
+}
+
+.workspace-action--more {
+  display: none;
+}
+
+.workspace-more-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  stroke-width: 1.7;
+}
+
+@media (max-width: 768px) {
+  .workspace-header {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 12px;
+    padding-top: calc(8px + var(--cl-safe-top));
+  }
+
+  .header-left {
+    flex: 1;
+  }
+
+  .workspace-type-tag,
+  .workspace-app-id {
+    display: none;
+  }
+
+  .app-name {
+    max-width: 100%;
+    font-size: 14px;
+  }
+
+  .workspace-action--desktop {
+    display: none;
+  }
+
+  .workspace-action--more {
+    display: inline-flex;
+  }
+
+  .header-right {
+    width: auto;
+    justify-content: flex-end;
+    overflow: visible;
+    padding-bottom: 0;
   }
 }
 </style>
