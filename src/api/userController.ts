@@ -14,18 +14,6 @@ export async function addUser(body: API.UserAddRequest, options?: { [key: string
   })
 }
 
-/** 此处后端没有提供注释 POST /user/avatar */
-export async function uploadAvatar(body: {}, options?: { [key: string]: any }) {
-  return request<API.BaseResponseString>('/user/avatar', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    data: body,
-    ...(options || {}),
-  })
-}
-
 /** 此处后端没有提供注释 POST /user/delete */
 export async function deleteUser(body: API.DeleteRequest, options?: { [key: string]: any }) {
   return request<API.BaseResponseBoolean>('/user/delete', {
