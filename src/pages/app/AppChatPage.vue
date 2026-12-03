@@ -1228,10 +1228,9 @@ const handleBuildStatus = (status: API.BuildStatusVO) => {
     }
     const sameRound = intent.round === currentRound
     const hasBaseline = baselineUpdatedTime !== null
+    const updatedTime = toTimestampOrNull(status.updatedTime)
     const newerThanBaseline =
-      hasBaseline &&
-      typeof status.updatedTime === 'number' &&
-      status.updatedTime > (baselineUpdatedTime as number)
+      hasBaseline && updatedTime !== null && updatedTime > (baselineUpdatedTime as number)
     const belongsToRound = sameRound && (sawBuildingForSwitch || newerThanBaseline)
     if (!belongsToRound) {
       // 陈旧构建事件整条忽略：不置 buildReady、不刷新预览、不关流、不弹错
