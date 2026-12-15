@@ -62,6 +62,7 @@ const EVENT_LABELS: Record<string, string> = {
   TOOL_RESULT: '工具结果',
   ASSISTANT_FINAL: 'AI 回复',
   ERROR: '失败',
+  CONTEXT_SUMMARY: '上下文摘要',
 }
 
 const EVENT_VARIANTS: Record<string, 'outline' | 'solid' | 'dashed' | 'muted'> = {
@@ -70,17 +71,20 @@ const EVENT_VARIANTS: Record<string, 'outline' | 'solid' | 'dashed' | 'muted'> =
   TOOL_RESULT: 'dashed',
   ASSISTANT_FINAL: 'solid',
   ERROR: 'solid',
+  CONTEXT_SUMMARY: 'outline',
 }
 
 const STATUS_LABELS: Record<string, string> = {
   completed: '完成',
   stopped: '已停止',
   failed: '失败',
+  summary: '摘要',
 }
 
 const statusVariant = (status?: string) => {
   if (status === 'failed') return 'solid'
   if (status === 'stopped') return 'muted'
+  if (status === 'summary') return 'outline'
   return 'dashed'
 }
 
@@ -96,6 +100,9 @@ const eventGroups = computed(() => {
     if (event.eventType === 'USER_MESSAGE') {
       key = 'user'
       label = '对话'
+    } else if (event.eventType === 'CONTEXT_SUMMARY') {
+      key = 'summary'
+      label = '上下文摘要'
     } else if (event.eventType === 'ASSISTANT_FINAL' || event.eventType === 'ERROR') {
       key = 'final'
       label = event.eventType === 'ERROR' ? '失败' : '最终回复'
