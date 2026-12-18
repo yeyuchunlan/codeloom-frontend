@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, useAttrs } from 'vue'
+import { Form } from 'ant-design-vue'
 
 defineOptions({ inheritAttrs: false })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     value?: string | number
     type?: string
@@ -37,6 +38,8 @@ const emit = defineEmits<{
 }>()
 
 const attrs = useAttrs()
+const formItemContext = Form.useInjectFormItemContext()
+const fieldId = computed(() => formItemContext.id?.value || props.id)
 const rootClass = computed(() => attrs.class as string | undefined)
 const rootStyle = computed(() => attrs.style as Record<string, string> | undefined)
 const fieldAttrs = computed(() => {
@@ -64,7 +67,7 @@ const handleInput = (event: Event) => {
     </span>
     <input
       v-bind="fieldAttrs"
-      :id="id"
+      :id="fieldId"
       :name="name"
       :type="type"
       :value="value"

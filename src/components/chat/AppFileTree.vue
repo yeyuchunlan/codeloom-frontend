@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { ChevronRight, FileText, Folder } from 'lucide-vue-next'
 import { getFileTree } from '@/api/appFileController'
@@ -29,6 +29,8 @@ const loading = ref(false)
 const loaded = ref(false)
 const collapsedDirs = ref<Set<string>>(new Set())
 const activePath = ref('')
+const focusedPath = ref('')
+const listRef = ref<HTMLElement>()
 let loadToken = 0
 
 const rows = computed<TreeRow[]>(() => {
@@ -139,6 +141,63 @@ const setActivePath = (path: string) => {
   activePath.value = path
 }
 
+const tabbablePath = computed(() => {
+  const paths = rows.value.map((row) => row.node.path)
+  if (focusedPath.value && paths.includes(focusedPath.value)) return focusedPath.value
+  if (activePath.value && paths.includes(activePath.value)) return activePath.value
+  return paths[0] || ''
+})
+
+watch(activePath, (path) => {
+  if (path) focusedPath.value = path
+})
+
+const focusRowAt = (index: number) => {
+  const items = listRef.value?.querySelectorAll<HTMLElement>('.file-tree__row')
+  if (!items || items.length === 0) return
+  items[Math.max(0, Math.min(index, items.length - 1))]?.focus()
+}
+
+const onRowKeydown = (event: KeyboardEvent, index: number, node: FileNode) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    onRowClick(node)
+    return
+  }
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    focusRowAt(index + 1)
+    return
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    focusRowAt(index - 1)
+    return
+  }
+  if (event.key === 'ArrowRight') {
+    if (node.type !== 'dir') return
+    event.preventDefault()
+    if (collapsedDirs.value.has(node.path)) {
+      toggleDir(node)
+    } else if (node.children?.length) {
+      focusRowAt(index + 1)
+    }
+    return
+  }
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault()
+    if (node.type === 'dir' && !collapsedDirs.value.has(node.path)) {
+      toggleDir(node)
+      return
+    }
+    const parentPath = node.path.includes('/') ? node.path.slice(0, node.path.lastIndexOf('/')) : ''
+    if (!parentPath) return
+    const items = listRef.value?.querySelectorAll<HTMLElement>('.file-tree__row') || []
+    const parentIndex = Array.from(items).findIndex((el) => el.dataset.path === parentPath)
+    if (parentIndex >= 0) focusRowAt(parentIndex)
+  }
+}
+
 const toggleDir = (node: FileNode) => {
   const dirs = new Set(collapsedDirs.value)
   if (dirs.has(node.path)) {
@@ -165,13 +224,14 @@ defineExpose({ load, insertPath, removePath, expandPath, setActivePath })
   <div class="file-tree">
     <div v-if="loading" class="file-tree__hint">加载中…</div>
     <div v-else-if="rows.length === 0" class="file-tree__hint">暂无文件</div>
-    <ul v-else class="file-tree__list cl-scroll" role="tree" aria-label="项目文件">
+    <ul v-else ref="listRef" class="file-tree__list cl-scroll" role="tree" aria-label="项目文件">
       <li
-        v-for="row in rows"
+        v-for="(row, index) in rows"
         :key="row.node.path"
         class="file-tree__row"
         role="treeitem"
-        tabindex="0"
+        :tabindex="row.node.path === tabbablePath ? 0 : -1"
+        :data-path="row.node.path"
         :aria-selected="row.node.path === activePath"
         :aria-expanded="
           row.node.type === 'dir' ? !collapsedDirs.has(row.node.path) : undefined
@@ -182,8 +242,8 @@ defineExpose({ load, insertPath, removePath, expandPath, setActivePath })
         }"
         :style="{ paddingLeft: `${8 + row.depth * 12}px` }"
         @click="onRowClick(row.node)"
-        @keydown.enter.prevent="onRowClick(row.node)"
-        @keydown.space.prevent="onRowClick(row.node)"
+        @focus="focusedPath = row.node.path"
+        @keydown="onRowKeydown($event, index, row.node)"
       >
         <ChevronRight
           v-if="row.node.type === 'dir'"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { ArrowLeft, ChevronRight, Copy, RefreshCw, Search } from 'lucide-vue-next'
@@ -120,20 +120,42 @@ const eventGroups = computed(() => {
   return groups
 })
 
-const updateQuery = (patch: Record<string, string | undefined>) => {
+const updateQuery = (
+  patch: Record<string, string | undefined>,
+  options?: { push?: boolean },
+) => {
   const next: Record<string, string> = {}
   Object.entries({ ...route.query, ...patch }).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') {
       next[key] = String(value)
     }
   })
-  router.replace({ path: '/admin/eventManage', query: next }).catch(() => undefined)
+  const navigate = options?.push ? router.push : router.replace
+  return navigate({ path: '/admin/eventManage', query: next }).catch(() => undefined)
 }
 
+// 事件抽屉通过 push 打开时，关闭走 back 让浏览器返回键与关闭按钮行为一致
+let openedEventViaPush = false
+
+// 应用列表与工作区是同一路由的两种视图，切换时仍回到顶部
+const resetScrollTop = () => {
+  nextTick(() => {
+    document.body.scrollTop = 0
+    document.documentElement.scrollTop = 0
+  })
+}
+
+let appsToken = 0
+let turnsToken = 0
+let eventsToken = 0
+let eventDetailToken = 0
+
 const fetchApps = async () => {
+  const token = ++appsToken
   appLoading.value = true
   try {
     const res = await listAppSummaryByPage({ ...appQuery })
+    if (token !== appsToken) return
     if (res.data.code === 0 && res.data.data) {
       apps.value = res.data.data.records ?? []
       appTotal.value = Number(res.data.data.totalRow) || 0
@@ -141,15 +163,17 @@ const fetchApps = async () => {
       message.error('加载应用事件失败：' + res.data.message)
     }
   } catch (error) {
+    if (token !== appsToken) return
     console.error('加载应用事件失败：', error)
     message.error('加载应用事件失败')
   } finally {
-    appLoading.value = false
+    if (token === appsToken) appLoading.value = false
   }
 }
 
 const fetchTurns = async (appId: string) => {
   if (!appId) return
+  const token = ++turnsToken
   turnLoading.value = true
   try {
     const res = await listTurnSummaryByPage({
@@ -157,6 +181,7 @@ const fetchTurns = async (appId: string) => {
       pageNum: turnPage.pageNum,
       pageSize: turnPage.pageSize,
     })
+    if (token !== turnsToken) return
     if (res.data.code === 0 && res.data.data) {
       turns.value = res.data.data.records ?? []
       turnTotal.value = Number(res.data.data.totalRow) || 0
@@ -164,48 +189,55 @@ const fetchTurns = async (appId: string) => {
       message.error('加载轮次失败：' + res.data.message)
     }
   } catch (error) {
+    if (token !== turnsToken) return
     console.error('加载轮次失败：', error)
     message.error('加载轮次失败')
   } finally {
-    turnLoading.value = false
+    if (token === turnsToken) turnLoading.value = false
   }
 }
 
 const fetchEvents = async (appId: string, turnId: string) => {
   if (!appId || !turnId) return
+  const token = ++eventsToken
   eventLoading.value = true
   try {
     const res = await listTurnEvents({
       appId: appId as unknown as number,
       turnId,
     })
+    if (token !== eventsToken) return
     if (res.data.code === 0) {
       events.value = res.data.data ?? []
     } else {
       message.error('加载事件失败：' + res.data.message)
     }
   } catch (error) {
+    if (token !== eventsToken) return
     console.error('加载事件失败：', error)
     message.error('加载事件失败')
   } finally {
-    eventLoading.value = false
+    if (token === eventsToken) eventLoading.value = false
   }
 }
 
 const fetchEventDetail = async (eventId: string) => {
+  const token = ++eventDetailToken
   eventDetailLoading.value = true
   try {
     const res = await getEventById({ id: eventId as unknown as number })
+    if (token !== eventDetailToken) return
     if (res.data.code === 0) {
       eventDetail.value = res.data.data
     } else {
       message.error('加载事件详情失败：' + res.data.message)
     }
   } catch (error) {
+    if (token !== eventDetailToken) return
     console.error('加载事件详情失败：', error)
     message.error('加载事件详情失败')
   } finally {
-    eventDetailLoading.value = false
+    if (token === eventDetailToken) eventDetailLoading.value = false
   }
 }
 
@@ -229,7 +261,9 @@ const onTurnPageChange = (page: number) => {
 
 const openApp = (appId?: string | number) => {
   if (!appId) return
-  updateQuery({ appId: String(appId), turnId: undefined, eventId: undefined })
+  void updateQuery({ appId: String(appId), turnId: undefined, eventId: undefined }).then(
+    resetScrollTop,
+  )
 }
 
 const selectTurn = (turnId?: string) => {
@@ -239,15 +273,22 @@ const selectTurn = (turnId?: string) => {
 
 const openEvent = (event: API.ChatEventSummaryVO) => {
   if (!event.id) return
-  updateQuery({ eventId: String(event.id) })
+  if (eventIdQuery.value === String(event.id)) return
+  openedEventViaPush = true
+  void updateQuery({ eventId: String(event.id) }, { push: true })
 }
 
 const closeEvent = () => {
+  if (openedEventViaPush) {
+    openedEventViaPush = false
+    router.back()
+    return
+  }
   updateQuery({ eventId: undefined })
 }
 
 const backToApps = () => {
-  updateQuery({ appId: undefined, turnId: undefined, eventId: undefined })
+  void updateQuery({ appId: undefined, turnId: undefined, eventId: undefined }).then(resetScrollTop)
 }
 
 const copyTurnId = async (turnId?: string) => {
@@ -264,6 +305,8 @@ const copyTurnId = async (turnId?: string) => {
 watch(
   appIdQuery,
   (appId) => {
+    turnsToken += 1
+    turnLoading.value = false
     turnPage.pageNum = 1
     turns.value = []
     turnTotal.value = 0
@@ -277,6 +320,8 @@ watch(
 watch(
   turnIdQuery,
   (turnId) => {
+    eventsToken += 1
+    eventLoading.value = false
     events.value = []
     if (turnId && appIdQuery.value) {
       fetchEvents(appIdQuery.value, turnId)
@@ -288,10 +333,13 @@ watch(
 watch(
   eventIdQuery,
   (eventId) => {
+    eventDetailToken += 1
+    eventDetailLoading.value = false
+    eventDetail.value = undefined
     if (eventId) {
       fetchEventDetail(eventId)
     } else {
-      eventDetail.value = undefined
+      openedEventViaPush = false
     }
   },
   { immediate: true },
@@ -370,6 +418,7 @@ onMounted(() => {
         :loading="appLoading"
         :pagination="appPagination"
         row-key="appId"
+        :scroll="{ x: 960 }"
         @change="onAppTableChange"
       >
         <template #headerCell="{ column }">
@@ -563,7 +612,7 @@ onMounted(() => {
     <a-drawer
       :open="Boolean(eventIdQuery)"
       placement="right"
-      :width="720"
+      width="min(720px, 100vw)"
       :body-style="{ padding: '16px 20px 24px' }"
       @close="closeEvent"
     >
@@ -646,6 +695,9 @@ onMounted(() => {
 }
 
 .event-breadcrumb__link {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
   padding: 0;
   border: 0;
   background: transparent;
@@ -713,6 +765,7 @@ onMounted(() => {
 
 .event-back {
   display: inline-flex;
+  min-height: 36px;
   align-items: center;
   gap: 4px;
   padding: 4px 0;
@@ -774,14 +827,11 @@ onMounted(() => {
   display: flex;
   min-width: 0;
   min-height: 0;
+  max-height: 68vh;
   flex-direction: column;
   border: 1px solid var(--cl-border);
   border-radius: var(--cl-radius-sm);
   background: var(--cl-surface);
-}
-
-.event-turns {
-  max-height: 68vh;
 }
 
 .event-panel-head {
@@ -831,7 +881,10 @@ onMounted(() => {
 
 .event-copy {
   display: inline-flex;
+  min-width: 32px;
+  min-height: 32px;
   align-items: center;
+  justify-content: center;
   padding: 2px;
   border: 0;
   background: transparent;
@@ -1101,6 +1154,18 @@ onMounted(() => {
 
   .event-turn-list {
     max-height: 320px;
+  }
+}
+
+@media (max-width: 768px) {
+  .event-breadcrumb__link,
+  .event-back {
+    min-height: 44px;
+  }
+
+  .event-copy {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 </style>

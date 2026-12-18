@@ -334,7 +334,7 @@ let activeRoundAiIndex: number | null = null
 const messagesContainer = ref<HTMLElement>()
 const messagesEnd = ref<HTMLElement>()
 const atMessagesBottom = ref(true)
-const showScrollLatest = computed(() => isGenerating.value && !atMessagesBottom.value)
+const showScrollLatest = computed(() => historyLoaded.value && !atMessagesBottom.value)
 let messagesEndObserver: IntersectionObserver | null = null
 
 // 对话历史相关
@@ -1083,6 +1083,7 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
         typing.append(payload && payload.type === 'ai_response' ? (payload.data || '') : content)
       } catch (error) {
         console.error('解析消息失败:', error)
+        streamCompleted = true
         typing.stop()
         handleError(error, aiMessageIndex)
       }
@@ -1148,6 +1149,7 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
         previewPanel.value?.abortFileStreams()
         typing.end(refreshAfterGeneration)
       } else {
+        streamCompleted = true
         handleError(new Error('SSE连接错误'), aiMessageIndex)
       }
     }
@@ -1160,6 +1162,8 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
 // 错误处理函数
 const handleError = (error: unknown, aiMessageIndex: number) => {
   console.error('生成代码失败：', error)
+  currentChatSource?.close()
+  currentChatSource = null
   failMessage(aiMessageIndex, '❌ 抱歉，生成过程中出现了错误，请重试。')
   message.error('生成失败，请重试')
   isGenerating.value = false
@@ -1422,8 +1426,10 @@ const downloadCode = async () => {
     const a = document.createElement('a')
     a.href = url
     a.download = `${appId.value}.zip`
+    document.body.appendChild(a)
     a.click()
-    URL.revokeObjectURL(url)
+    a.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   } catch (error) {
     console.error('下载代码失败：', error)
     message.error('下载失败，请重试')
@@ -1474,14 +1480,14 @@ const deployApp = async () => {
 // 在新窗口打开预览
 const openInNewTab = () => {
   if (previewUrl.value) {
-    window.open(previewUrl.value, '_blank')
+    window.open(previewUrl.value, '_blank', 'noopener,noreferrer')
   }
 }
 
 // 打开部署的网站
 const openDeployedSite = () => {
   if (deployUrl.value) {
-    window.open(deployUrl.value, '_blank')
+    window.open(deployUrl.value, '_blank', 'noopener,noreferrer')
   }
 }
 
@@ -1568,6 +1574,7 @@ onMounted(() => {
   fetchAppInfo()
   setupViewportSync()
   window.addEventListener('message', handleIframeMessage)
+  window.addEventListener('beforeunload', handleBeforeUnload)
   if (window.innerWidth < 1180) {
     inspectorCollapsed.value = true
   }
@@ -1589,6 +1596,12 @@ onBeforeRouteLeave(() => {
     return false
   }
 })
+
+const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+  if (!isGenerating.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
 
 // 清理资源
 onUnmounted(() => {
@@ -1614,6 +1627,7 @@ onUnmounted(() => {
     previewUpdatedTimer = null
   }
   window.removeEventListener('message', handleIframeMessage)
+  window.removeEventListener('beforeunload', handleBeforeUnload)
   viewportCleanup?.()
   viewportCleanup = null
 })

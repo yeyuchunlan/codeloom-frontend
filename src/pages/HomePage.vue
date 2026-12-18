@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -29,6 +29,7 @@ const myAppsLoading = ref(false)
 const featuredLoading = ref(false)
 
 const myApps = ref<API.AppVO[]>([])
+const myAppsError = ref(false)
 const myAppsPage = reactive({
   current: 1,
   pageSize: 6,
@@ -36,6 +37,7 @@ const myAppsPage = reactive({
 })
 
 const featuredApps = ref<API.AppVO[]>([])
+const featuredError = ref(false)
 const featuredAppsPage = reactive({
   current: 1,
   pageSize: 6,
@@ -66,15 +68,25 @@ const quickPrompts = [
 ]
 
 const isLoggedIn = computed(() => Boolean(loginUserStore.loginUser.id))
-const isEmptyMyApps = computed(
-  () => !myAppsLoading.value && myApps.value.length === 0,
-)
-const isEmptyFeatured = computed(
-  () => !featuredLoading.value && featuredApps.value.length === 0,
-)
+const PROMPT_DRAFT_KEY = 'codeloom:home-prompt-draft'
 
-const setPrompt = (prompt: string) => {
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const scrollToSection = (id: string) =>
+  nextTick(() => {
+    document.getElementById(id)?.scrollIntoView({
+      behavior: reducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  })
+
+const setPrompt = async (prompt: string) => {
   userPrompt.value = prompt
+  await nextTick()
+  const input = document.getElementById('app-prompt')
+  if (!(input instanceof HTMLTextAreaElement)) return
+  input.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' })
+  input.focus({ preventScroll: true })
 }
 
 const createApp = async () => {
@@ -85,7 +97,8 @@ const createApp = async () => {
 
   if (!loginUserStore.loginUser.id) {
     message.warning('请先登录')
-    await router.push('/user/login')
+    sessionStorage.setItem(PROMPT_DRAFT_KEY, userPrompt.value)
+    await router.push({ path: '/user/login', query: { redirect: '/' } })
     return
   }
 
@@ -116,6 +129,7 @@ const loadMyApps = async () => {
   }
 
   myAppsLoading.value = true
+  myAppsError.value = false
   try {
     const res = await listMyAppVoByPage({
       pageNum: myAppsPage.current,
@@ -127,9 +141,12 @@ const loadMyApps = async () => {
     if (res.data.code === 0 && res.data.data) {
       myApps.value = res.data.data.records || []
       myAppsPage.total = Number(res.data.data.totalRow) || 0
+    } else {
+      myAppsError.value = true
     }
   } catch (error) {
     console.error('加载我的应用失败：', error)
+    myAppsError.value = true
   } finally {
     myAppsLoading.value = false
   }
@@ -137,6 +154,7 @@ const loadMyApps = async () => {
 
 const loadFeaturedApps = async () => {
   featuredLoading.value = true
+  featuredError.value = false
   try {
     const res = await listGoodAppVoByPage({
       pageNum: featuredAppsPage.current,
@@ -148,12 +166,27 @@ const loadFeaturedApps = async () => {
     if (res.data.code === 0 && res.data.data) {
       featuredApps.value = res.data.data.records || []
       featuredAppsPage.total = Number(res.data.data.totalRow) || 0
+    } else {
+      featuredError.value = true
     }
   } catch (error) {
     console.error('加载精选应用失败：', error)
+    featuredError.value = true
   } finally {
     featuredLoading.value = false
   }
+}
+
+const onMyAppsPageChange = async (page: number) => {
+  myAppsPage.current = page
+  await loadMyApps()
+  scrollToSection('my-apps-title')
+}
+
+const onFeaturedPageChange = async (page: number) => {
+  featuredAppsPage.current = page
+  await loadFeaturedApps()
+  scrollToSection('featured-title')
 }
 
 const viewChat = (appId: string | number | undefined) => {
@@ -164,12 +197,16 @@ const viewChat = (appId: string | number | undefined) => {
 
 const viewWork = (app: API.AppVO) => {
   if (app.deployKey) {
-    window.open(getDeployUrl(app.deployKey), '_blank')
+    window.open(getDeployUrl(app.deployKey), '_blank', 'noopener,noreferrer')
     return
   }
   // 精选应用未部署时退回静态预览（与生成页预览同一来源）
   if (app.id && app.codeGenType) {
-    window.open(getStaticPreviewUrl(app.codeGenType, String(app.id)), '_blank')
+    window.open(
+      getStaticPreviewUrl(app.codeGenType, String(app.id)),
+      '_blank',
+      'noopener,noreferrer',
+    )
   }
 }
 
@@ -178,6 +215,11 @@ const goToLogin = () => {
 }
 
 onMounted(() => {
+  const draft = sessionStorage.getItem(PROMPT_DRAFT_KEY)
+  if (draft) {
+    userPrompt.value = draft
+    sessionStorage.removeItem(PROMPT_DRAFT_KEY)
+  }
   loadMyApps()
   loadFeaturedApps()
 })
@@ -319,7 +361,14 @@ onMounted(() => {
         </span>
       </header>
 
-      <div v-if="myApps.length" class="app-grid" :aria-busy="myAppsLoading">
+      <div v-if="myAppsLoading" class="app-grid" aria-label="正在加载我的应用">
+        <div v-for="index in 3" :key="index" class="project-skeleton">
+          <span class="project-skeleton__preview" />
+          <span class="project-skeleton__line" />
+          <span class="project-skeleton__line project-skeleton__line--short" />
+        </div>
+      </div>
+      <div v-else-if="!myAppsError && myApps.length" class="app-grid">
         <AppCard
           v-for="app in myApps"
           :key="app.id"
@@ -328,15 +377,17 @@ onMounted(() => {
           @view-work="viewWork"
         />
       </div>
-      <div v-else-if="myAppsLoading" class="app-grid" aria-label="正在加载我的应用">
-        <div v-for="index in 3" :key="index" class="project-skeleton">
-          <span class="project-skeleton__preview" />
-          <span class="project-skeleton__line" />
-          <span class="project-skeleton__line project-skeleton__line--short" />
-        </div>
-      </div>
       <SketchEmptyState
-        v-else-if="isEmptyMyApps && !isLoggedIn"
+        v-else-if="myAppsError"
+        title="我的应用加载失败"
+        description="网络或服务异常，请稍后重试。"
+      >
+        <template #actions>
+          <SketchButton variant="secondary" @click="loadMyApps">重新加载</SketchButton>
+        </template>
+      </SketchEmptyState>
+      <SketchEmptyState
+        v-else-if="!isLoggedIn"
         title="登录后查看你的应用"
         description="每个应用都会保存在你的工作台，登录后即可继续生成或部署。"
       >
@@ -350,7 +401,7 @@ onMounted(() => {
         </template>
       </SketchEmptyState>
       <SketchEmptyState
-        v-else-if="isEmptyMyApps"
+        v-else
         title="还没有应用"
         description="在上方描述一个想法，让 CodeLoom 帮你做出第一版。"
       >
@@ -363,12 +414,12 @@ onMounted(() => {
 
       <div v-if="myAppsPage.total > myAppsPage.pageSize" class="pagination-wrap">
         <a-pagination
-          v-model:current="myAppsPage.current"
-          v-model:page-size="myAppsPage.pageSize"
+          :current="myAppsPage.current"
+          :page-size="myAppsPage.pageSize"
           :total="myAppsPage.total"
           :show-size-changer="false"
           :show-total="(total: number) => `共 ${total} 个应用`"
-          @change="loadMyApps"
+          @change="onMyAppsPageChange"
         />
       </div>
     </section>
@@ -383,7 +434,14 @@ onMounted(() => {
           <span class="section-count">真实生成 / 可预览</span>
         </header>
 
-        <div v-if="featuredApps.length" class="app-grid" :aria-busy="featuredLoading">
+        <div v-if="featuredLoading" class="app-grid" aria-label="正在加载精选案例">
+          <div v-for="index in 3" :key="index" class="project-skeleton">
+            <span class="project-skeleton__preview" />
+            <span class="project-skeleton__line" />
+            <span class="project-skeleton__line project-skeleton__line--short" />
+          </div>
+        </div>
+        <div v-else-if="!featuredError && featuredApps.length" class="app-grid">
           <AppCard
             v-for="app in featuredApps"
             :key="app.id"
@@ -393,15 +451,18 @@ onMounted(() => {
             @view-work="viewWork"
           />
         </div>
-        <div v-else-if="featuredLoading" class="app-grid" aria-label="正在加载精选案例">
-          <div v-for="index in 3" :key="index" class="project-skeleton">
-            <span class="project-skeleton__preview" />
-            <span class="project-skeleton__line" />
-            <span class="project-skeleton__line project-skeleton__line--short" />
-          </div>
-        </div>
         <SketchEmptyState
-          v-else-if="isEmptyFeatured"
+          v-else-if="featuredError"
+          title="精选案例加载失败"
+          description="网络或服务异常，请稍后重试。"
+          compact
+        >
+          <template #actions>
+            <SketchButton variant="secondary" @click="loadFeaturedApps">重新加载</SketchButton>
+          </template>
+        </SketchEmptyState>
+        <SketchEmptyState
+          v-else
           title="精选案例正在整理中"
           description="先去我的应用里看看，或者创建第一个属于你的案例。"
           compact
@@ -412,12 +473,12 @@ onMounted(() => {
           class="pagination-wrap"
         >
           <a-pagination
-            v-model:current="featuredAppsPage.current"
-            v-model:page-size="featuredAppsPage.pageSize"
+            :current="featuredAppsPage.current"
+            :page-size="featuredAppsPage.pageSize"
             :total="featuredAppsPage.total"
             :show-size-changer="false"
             :show-total="(total: number) => `共 ${total} 个案例`"
-            @change="loadFeaturedApps"
+            @change="onFeaturedPageChange"
           />
         </div>
       </div>
@@ -437,7 +498,8 @@ onMounted(() => {
   background: var(--cl-bg);
 }
 
-#my-apps-title {
+#my-apps-title,
+#featured-title {
   scroll-margin-top: 90px;
 }
 

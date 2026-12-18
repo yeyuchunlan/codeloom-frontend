@@ -4,7 +4,22 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 
-import Antd from 'ant-design-vue'
+import {
+  ConfigProvider,
+  Drawer,
+  Dropdown,
+  Form,
+  Image,
+  InputNumber,
+  Menu,
+  Modal,
+  Pagination,
+  Popconfirm,
+  Select,
+  Table,
+  Tooltip,
+  cssinjs,
+} from 'ant-design-vue'
 import 'ant-design-vue/dist/reset.css'
 import '@/styles/tokens.css'
 import '@/styles/base.css'
@@ -16,6 +31,9 @@ const app = createApp(App)
 
 app.use(createPinia())
 app.use(router)
-app.use(Antd)
+app.use(cssinjs.StyleProvider)
+;[ConfigProvider, Drawer, Dropdown, Form, Image, InputNumber, Menu, Modal, Pagination, Popconfirm, Select, Table, Tooltip].forEach(
+  (component) => app.use(component),
+)
 
 app.mount('#app')

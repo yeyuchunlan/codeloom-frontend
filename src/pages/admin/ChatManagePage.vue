@@ -1,17 +1,23 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { Search } from 'lucide-vue-next'
 import { listAllChatHistoryByPageForAdmin } from '@/api/chatHistoryController'
 import { formatTime } from '@/utils/time'
 import { stripActionMarker } from '@/utils/chatActionMarker'
+import {
+  readQueryInt,
+  readQueryPositiveNumber,
+  readQueryString,
+} from '@/utils/query'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
 import SketchInput from '@/components/ui/SketchInput.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
 
+const route = useRoute()
 const router = useRouter()
 
 const columns = [
@@ -91,9 +97,30 @@ const measureMessageOverflow = () => {
 }
 
 const searchParams = reactive<API.ChatHistoryQueryRequest>({
-  pageNum: 1,
-  pageSize: 10,
+  pageNum: readQueryInt(route.query.pageNum, 1),
+  pageSize: readQueryInt(route.query.pageSize, 10),
+  message: readQueryString(route.query.message) || undefined,
+  messageType: readQueryString(route.query.messageType) || undefined,
+  appId: readQueryPositiveNumber(route.query.appId),
+  userId: readQueryPositiveNumber(route.query.userId),
 })
+
+const buildRouteQuery = () => {
+  const query: Record<string, string> = {}
+  if (searchParams.pageNum && searchParams.pageNum !== 1) query.pageNum = String(searchParams.pageNum)
+  if (searchParams.pageSize && searchParams.pageSize !== 10) {
+    query.pageSize = String(searchParams.pageSize)
+  }
+  if (searchParams.message) query.message = searchParams.message
+  if (searchParams.messageType) query.messageType = searchParams.messageType
+  if (searchParams.appId) query.appId = String(searchParams.appId)
+  if (searchParams.userId) query.userId = String(searchParams.userId)
+  return query
+}
+
+const syncRouteQuery = () => {
+  void router.replace({ path: route.path, query: buildRouteQuery() }).catch(() => undefined)
+}
 
 const fetchData = async () => {
   loading.value = true
@@ -137,13 +164,54 @@ const pagination = computed(() => {
 const doTableChange = (page: { current: number; pageSize: number }) => {
   searchParams.pageNum = page.current
   searchParams.pageSize = page.pageSize
+  syncRouteQuery()
   fetchData()
 }
 
 const doSearch = () => {
+  searchParams.message = (searchParams.message || '').trim()
+  for (const key of ['appId', 'userId'] as const) {
+    const raw = String(searchParams[key] ?? '').trim()
+    if (!raw) {
+      searchParams[key] = undefined
+      continue
+    }
+    const parsed = Number(raw)
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      message.warning(key === 'appId' ? '应用 ID 需为正整数' : '用户 ID 需为正整数')
+      return
+    }
+    searchParams[key] = parsed
+  }
   searchParams.pageNum = 1
+  syncRouteQuery()
   fetchData()
 }
+
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.path !== '/admin/chatManage') return
+    const next = {
+      pageNum: readQueryInt(route.query.pageNum, 1),
+      pageSize: readQueryInt(route.query.pageSize, 10),
+      message: readQueryString(route.query.message),
+      messageType: readQueryString(route.query.messageType),
+      appId: readQueryPositiveNumber(route.query.appId),
+      userId: readQueryPositiveNumber(route.query.userId),
+    }
+    const same =
+      next.pageNum === searchParams.pageNum &&
+      next.pageSize === searchParams.pageSize &&
+      next.message === (searchParams.message || '') &&
+      next.messageType === (searchParams.messageType || '') &&
+      next.appId === searchParams.appId &&
+      next.userId === searchParams.userId
+    if (same) return
+    Object.assign(searchParams, next)
+    fetchData()
+  },
+)
 
 const viewAppChat = (appId: number | undefined) => {
   if (appId) {
@@ -220,6 +288,7 @@ const viewAppChat = (appId: number | undefined) => {
         :pagination="pagination"
         :loading="loading"
         row-key="id"
+        :scroll="{ x: 1200 }"
         @change="doTableChange"
       >
         <template #bodyCell="{ column, record }">
@@ -303,7 +372,10 @@ const viewAppChat = (appId: number | undefined) => {
 }
 
 .message-toggle {
-  padding: 0;
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  padding: 4px 0;
   border: 0;
   background: transparent;
   color: var(--cl-muted-strong);
@@ -316,6 +388,12 @@ const viewAppChat = (appId: number | undefined) => {
 
 .message-toggle:hover {
   color: var(--cl-ink);
+}
+
+@media (max-width: 768px) {
+  .message-toggle {
+    min-height: 44px;
+  }
 }
 
 </style>

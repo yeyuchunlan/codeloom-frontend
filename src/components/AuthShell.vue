@@ -69,13 +69,13 @@ defineProps<{
         </blockquote>
       </aside>
 
-      <main class="auth-panel">
+      <section class="auth-panel" aria-label="账号表单">
         <div class="auth-panel__heading">
           <span class="auth-panel__index" aria-hidden="true">01 / 01</span>
           <slot name="panel-title" />
         </div>
         <slot />
-      </main>
+      </section>
     </div>
   </div>
 </template>

@@ -92,6 +92,7 @@ const goToLogin = () => {
         type="button"
         class="site-menu-toggle"
         aria-label="打开导航菜单"
+        :aria-expanded="menuOpen"
         @click="menuOpen = true"
       >
         <Menu />

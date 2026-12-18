@@ -124,6 +124,7 @@ const onMoreClick: MenuProps['onClick'] = ({ key }) => {
         </template>
       </SketchButton>
       <SketchButton
+        v-if="isOwner"
         variant="primary"
         size="small"
         class="workspace-action"

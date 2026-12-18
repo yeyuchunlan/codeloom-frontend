@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useAttrs } from 'vue'
+import { Form } from 'ant-design-vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -34,6 +35,10 @@ const emit = defineEmits<{
 }>()
 
 const attrs = useAttrs()
+const formItemContext = Form.useInjectFormItemContext()
+const fieldId = computed(
+  () => formItemContext.id?.value || (typeof attrs.id === 'string' ? attrs.id : undefined),
+)
 const rootClass = computed(() => attrs.class as string | undefined)
 const rootStyle = computed(() => attrs.style as Record<string, string> | undefined)
 const fieldAttrs = computed(() => {
@@ -58,6 +63,7 @@ const handleInput = (event: Event) => {
   >
     <textarea
       v-bind="fieldAttrs"
+      :id="fieldId"
       :value="value"
       :rows="rows"
       :maxlength="maxlength"

@@ -1,9 +1,5 @@
-<template>
-  <div class="markdown-content" :class="{ 'is-streaming': streaming }" v-html="renderedMarkdown"></div>
-</template>
-
 <script setup lang="ts">
-import { computed } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import MarkdownIt from 'markdown-it'
 
 interface Props {
@@ -15,34 +11,87 @@ interface Props {
 const props = defineProps<Props>()
 
 const md: MarkdownIt = new MarkdownIt({
-  html: true,
+  // 关闭原始 HTML：AI/历史消息里的标签按普通文本展示，避免 v-html 注入
+  html: false,
   linkify: true,
   typographer: true,
 })
 
 const nonTextBlocks = new Set(['HR', 'TABLE', 'IMG', 'BR', 'VIDEO', 'IFRAME', 'INPUT', 'SVG'])
 
-const findCaretTarget = (root: HTMLElement) => {
-  let node = root
-  while (node.lastElementChild) {
-    const last = node.lastElementChild as HTMLElement
-    if (nonTextBlocks.has(last.tagName.toUpperCase())) return node
-    node = last
-  }
-  return node
+const container = ref<HTMLElement>()
+const displayHtml = ref('')
+let caret: HTMLSpanElement | null = null
+
+const removeCaret = () => {
+  caret?.remove()
+  caret = null
 }
 
-const renderedMarkdown = computed(() => {
-  const html = md.render(props.content)
-  if (!props.streaming) return html
-  const holder = document.createElement('div')
-  holder.innerHTML = html
-  const caret = document.createElement('span')
-  caret.className = 'markdown-caret'
-  findCaretTarget(holder).appendChild(caret)
-  return holder.innerHTML
-})
+const placeCaret = () => {
+  removeCaret()
+  if (!props.streaming || !container.value) return
+  let node = container.value
+  while (node.lastElementChild) {
+    const last = node.lastElementChild as HTMLElement
+    if (nonTextBlocks.has(last.tagName.toUpperCase())) break
+    node = last
+  }
+  const span = document.createElement('span')
+  span.className = 'markdown-caret'
+  node.appendChild(span)
+  caret = span
+}
+
+// 流式期间按帧合并渲染，避免每个字符批次都全量重算 Markdown
+const STREAM_RENDER_INTERVAL = 120
+let renderTimer: number | null = null
+let lastRenderAt = 0
+
+const clearRenderTimer = () => {
+  if (renderTimer !== null) {
+    window.clearTimeout(renderTimer)
+    renderTimer = null
+  }
+}
+
+const flushRender = () => {
+  clearRenderTimer()
+  lastRenderAt = performance.now()
+  displayHtml.value = md.render(props.content)
+  void nextTick(placeCaret)
+}
+
+watch(
+  [() => props.content, () => props.streaming],
+  ([, streaming]) => {
+    if (!streaming) {
+      flushRender()
+      return
+    }
+    const wait = STREAM_RENDER_INTERVAL - (performance.now() - lastRenderAt)
+    if (wait <= 0) {
+      flushRender()
+      return
+    }
+    if (renderTimer === null) {
+      renderTimer = window.setTimeout(() => {
+        renderTimer = null
+        lastRenderAt = performance.now()
+        displayHtml.value = md.render(props.content)
+        void nextTick(placeCaret)
+      }, wait)
+    }
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(clearRenderTimer)
 </script>
+
+<template>
+  <div ref="container" class="markdown-content" :class="{ 'is-streaming': streaming }" v-html="displayHtml"></div>
+</template>
 
 <style scoped>
 .markdown-content {

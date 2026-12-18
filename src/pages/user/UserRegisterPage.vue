@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { ArrowRight } from 'lucide-vue-next'
@@ -10,6 +10,7 @@ import SketchInput from '@/components/ui/SketchInput.vue'
 import SketchPasswordInput from '@/components/ui/SketchPasswordInput.vue'
 
 const router = useRouter()
+const submitting = ref(false)
 
 const formState = reactive<API.UserRegisterRequest>({
   userAccount: '',
@@ -24,15 +25,24 @@ const validateCheckPassword = async (_rule: unknown, value: string) => {
 }
 
 const handleSubmit = async (values: API.UserRegisterRequest) => {
-  const res = await userRegister(values)
-  if (res.data.code === 0) {
-    message.success('注册成功')
-    router.push({
-      path: '/user/login',
-      replace: true,
-    })
-  } else {
-    message.error('注册失败，' + res.data.message)
+  if (submitting.value) return
+  submitting.value = true
+  try {
+    const res = await userRegister(values)
+    if (res.data.code === 0) {
+      message.success('注册成功')
+      router.push({
+        path: '/user/login',
+        replace: true,
+      })
+    } else {
+      message.error('注册失败，' + res.data.message)
+    }
+  } catch (error) {
+    console.error('注册失败：', error)
+    message.error('注册失败，请检查网络后重试')
+  } finally {
+    submitting.value = false
   }
 }
 </script>
@@ -111,7 +121,7 @@ const handleSubmit = async (values: API.UserRegisterRequest) => {
       </a-form-item>
 
       <a-form-item class="form-submit">
-        <SketchButton variant="primary" size="large" html-type="submit" block>
+        <SketchButton variant="primary" size="large" html-type="submit" block :loading="submitting">
           创建账号
           <template #icon>
             <ArrowRight />

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, useAttrs } from 'vue'
+import { Form } from 'ant-design-vue'
 import { Eye, EyeOff } from 'lucide-vue-next'
 
 defineOptions({ inheritAttrs: false })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     value?: string
     placeholder?: string
@@ -34,6 +35,8 @@ const emit = defineEmits<{
 }>()
 
 const attrs = useAttrs()
+const formItemContext = Form.useInjectFormItemContext()
+const fieldId = computed(() => formItemContext.id?.value || props.id)
 const visible = ref(false)
 const rootClass = computed(() => attrs.class as string | undefined)
 const rootStyle = computed(() => attrs.style as Record<string, string> | undefined)
@@ -59,7 +62,7 @@ const handleInput = (event: Event) => {
   >
     <input
       v-bind="fieldAttrs"
-      :id="id"
+      :id="fieldId"
       :name="name"
       :type="visible ? 'text' : 'password'"
       :value="value"

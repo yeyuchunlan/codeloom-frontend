@@ -144,8 +144,16 @@ const goToChat = () => {
 const openPreview = () => {
   if (appInfo.value?.codeGenType && appInfo.value?.id) {
     const url = getStaticPreviewUrl(appInfo.value.codeGenType, String(appInfo.value.id))
-    window.open(url, '_blank')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
+}
+
+const goBack = () => {
+  if (window.history.state?.back) {
+    router.back()
+    return
+  }
+  router.push('/')
 }
 
 onMounted(() => {
@@ -157,7 +165,7 @@ onMounted(() => {
   <div id="appEditPage" class="edit-page cl-container">
     <header class="edit-header">
       <div>
-        <button type="button" class="back-link" @click="router.back()">
+        <button type="button" class="back-link" @click="goBack">
           <ArrowLeft aria-hidden="true" />
           返回上一页
         </button>

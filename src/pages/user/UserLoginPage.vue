@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { ArrowRight } from 'lucide-vue-next'
@@ -18,31 +18,38 @@ const formState = reactive<API.UserLoginRequest>({
 const route = useRoute()
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
+const submitting = ref(false)
+
+const resolveRedirect = (redirect: unknown) => {
+  if (typeof redirect !== 'string' || !redirect) return '/'
+  if (/^https?:\/\//i.test(redirect)) {
+    try {
+      const url = new URL(redirect)
+      return `${url.pathname}${url.search}${url.hash}`
+    } catch {
+      return '/'
+    }
+  }
+  return redirect.startsWith('/') ? redirect : '/'
+}
 
 const handleSubmit = async (values: API.UserLoginRequest) => {
-  let res
+  if (submitting.value) return
+  submitting.value = true
   try {
-    res = await userLogin(values)
+    const res = await userLogin(values)
+    if (res.data.code === 0 && res.data.data) {
+      await loginUserStore.fetchLoginUser()
+      message.success('登录成功')
+      // replace 传完整字符串以保留 redirect 里的 query / hash
+      await router.replace(resolveRedirect(route.query.redirect))
+    } else {
+      message.error('登录失败，' + res.data.message)
+    }
   } catch {
     message.error('登录请求失败，请检查网络或清除本站 Cookie 后重试')
-    return
-  }
-
-  if (res.data.code === 0 && res.data.data) {
-    await loginUserStore.fetchLoginUser()
-    message.success('登录成功')
-    const redirect = route.query.redirect as string | undefined
-    const target = redirect
-      ? redirect.startsWith('http')
-        ? new URL(redirect).pathname
-        : redirect
-      : '/'
-    router.push({
-      path: target,
-      replace: true,
-    })
-  } else {
-    message.error('登录失败，' + res.data.message)
+  } finally {
+    submitting.value = false
   }
 }
 </script>
@@ -106,7 +113,7 @@ const handleSubmit = async (values: API.UserLoginRequest) => {
       </div>
 
       <a-form-item class="form-submit">
-        <SketchButton variant="primary" size="large" html-type="submit" block>
+        <SketchButton variant="primary" size="large" html-type="submit" block :loading="submitting">
           登录
           <template #icon>
             <ArrowRight />

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import { Plus, Search } from 'lucide-vue-next'
 import { listAppVoByPageByAdmin } from '@/api/appController'
 import { addUser, deleteUser, listUserVoByPage, updateUser } from '@/api/userController.ts'
+import { readQueryInt, readQueryString } from '@/utils/query'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
@@ -53,14 +55,34 @@ const roleOptions = [
   { label: '管理员', value: 'admin' },
 ]
 
+const route = useRoute()
+const router = useRouter()
+
 const data = ref<API.UserVO[]>([])
 const total = ref(0)
 const loading = ref(false)
 
 const searchParams = reactive<API.UserQueryRequest>({
-  pageNum: 1,
-  pageSize: 10,
+  pageNum: readQueryInt(route.query.pageNum, 1),
+  pageSize: readQueryInt(route.query.pageSize, 10),
+  userAccount: readQueryString(route.query.userAccount) || undefined,
+  userName: readQueryString(route.query.userName) || undefined,
 })
+
+const buildRouteQuery = () => {
+  const query: Record<string, string> = {}
+  if (searchParams.pageNum && searchParams.pageNum !== 1) query.pageNum = String(searchParams.pageNum)
+  if (searchParams.pageSize && searchParams.pageSize !== 10) {
+    query.pageSize = String(searchParams.pageSize)
+  }
+  if (searchParams.userAccount) query.userAccount = searchParams.userAccount
+  if (searchParams.userName) query.userName = searchParams.userName
+  return query
+}
+
+const syncRouteQuery = () => {
+  void router.replace({ path: route.path, query: buildRouteQuery() }).catch(() => undefined)
+}
 
 const fetchData = async () => {
   loading.value = true
@@ -74,6 +96,9 @@ const fetchData = async () => {
     } else {
       message.error('获取数据失败，' + res.data.message)
     }
+  } catch (error) {
+    console.error('获取数据失败：', error)
+    message.error('获取数据失败，请检查网络后重试')
   } finally {
     loading.value = false
   }
@@ -92,47 +117,83 @@ const pagination = computed(() => {
 const doTableChange = (page: { current: number; pageSize: number }) => {
   searchParams.pageNum = page.current
   searchParams.pageSize = page.pageSize
+  syncRouteQuery()
   fetchData()
 }
 
 const doSearch = () => {
+  searchParams.userAccount = (searchParams.userAccount || '').trim()
+  searchParams.userName = (searchParams.userName || '').trim()
   searchParams.pageNum = 1
+  syncRouteQuery()
   fetchData()
 }
+
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.path !== '/admin/userManage') return
+    const pageNum = readQueryInt(route.query.pageNum, 1)
+    const pageSize = readQueryInt(route.query.pageSize, 10)
+    const userAccount = readQueryString(route.query.userAccount)
+    const userName = readQueryString(route.query.userName)
+    const same =
+      pageNum === searchParams.pageNum &&
+      pageSize === searchParams.pageSize &&
+      userAccount === (searchParams.userAccount || '') &&
+      userName === (searchParams.userName || '')
+    if (same) return
+    searchParams.pageNum = pageNum
+    searchParams.pageSize = pageSize
+    searchParams.userAccount = userAccount
+    searchParams.userName = userName
+    fetchData()
+  },
+)
 
 const confirmDelete = async (record: API.UserVO) => {
   if (!record.id) {
     return
   }
-  const res = await listAppVoByPageByAdmin({ pageNum: 1, pageSize: 1, userId: record.id })
-  if (res.data.code !== 0) {
-    message.error('查询名下应用数量失败')
-    return
+  try {
+    const res = await listAppVoByPageByAdmin({ pageNum: 1, pageSize: 1, userId: record.id })
+    if (res.data.code !== 0) {
+      message.error('查询名下应用数量失败')
+      return
+    }
+    const appCount = res.data.data?.totalRow ?? 0
+    Modal.confirm({
+      title: '删除用户',
+      content:
+        appCount > 0
+          ? `将同时删除该用户名下 ${appCount} 个应用及全部对话、事件记录，确定继续？`
+          : '确定删除该用户吗？',
+      okText: '删除',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: () => doDelete(String(record.id)),
+    })
+  } catch (error) {
+    console.error('查询名下应用数量失败：', error)
+    message.error('查询名下应用数量失败，请检查网络后重试')
   }
-  const appCount = res.data.data?.totalRow ?? 0
-  Modal.confirm({
-    title: '删除用户',
-    content:
-      appCount > 0
-        ? `将同时删除该用户名下 ${appCount} 个应用及全部对话、事件记录，确定继续？`
-        : '确定删除该用户吗？',
-    okText: '删除',
-    okButtonProps: { danger: true },
-    cancelText: '取消',
-    onOk: () => doDelete(String(record.id)),
-  })
 }
 
 const doDelete = async (id: string) => {
   if (!id) {
     return
   }
-  const res = await deleteUser({ id: id as unknown as number })
-  if (res.data.code === 0) {
-    message.success('删除成功')
-    fetchData()
-  } else {
-    message.error('删除失败')
+  try {
+    const res = await deleteUser({ id: id as unknown as number })
+    if (res.data.code === 0) {
+      message.success('删除成功')
+      fetchData()
+    } else {
+      message.error('删除失败')
+    }
+  } catch (error) {
+    console.error('删除用户失败：', error)
+    message.error('删除失败，请检查网络后重试')
   }
 }
 

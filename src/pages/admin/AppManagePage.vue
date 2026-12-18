@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { Search } from 'lucide-vue-next'
 import { listAppVoByPageByAdmin, deleteAppByAdmin, updateAppByAdmin } from '@/api/appController'
 import { CODE_GEN_TYPE_OPTIONS, formatCodeGenType } from '@/utils/codeGenTypes'
 import { formatTime } from '@/utils/time'
 import { shortId } from '@/utils/id'
+import {
+  readQueryInt,
+  readQueryPositiveNumber,
+  readQueryString,
+} from '@/utils/query'
 import UserInfo from '@/components/UserInfo.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
@@ -14,6 +19,7 @@ import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
 import SketchInput from '@/components/ui/SketchInput.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
 
+const route = useRoute()
 const router = useRouter()
 
 const columns = [
@@ -76,9 +82,28 @@ const total = ref(0)
 const loading = ref(false)
 
 const searchParams = reactive<API.AppQueryRequest>({
-  pageNum: 1,
-  pageSize: 10,
+  pageNum: readQueryInt(route.query.pageNum, 1),
+  pageSize: readQueryInt(route.query.pageSize, 10),
+  appName: readQueryString(route.query.appName) || undefined,
+  userId: readQueryPositiveNumber(route.query.userId),
+  codeGenType: readQueryString(route.query.codeGenType) || undefined,
 })
+
+const buildRouteQuery = () => {
+  const query: Record<string, string> = {}
+  if (searchParams.pageNum && searchParams.pageNum !== 1) query.pageNum = String(searchParams.pageNum)
+  if (searchParams.pageSize && searchParams.pageSize !== 10) {
+    query.pageSize = String(searchParams.pageSize)
+  }
+  if (searchParams.appName) query.appName = searchParams.appName
+  if (searchParams.userId) query.userId = String(searchParams.userId)
+  if (searchParams.codeGenType) query.codeGenType = searchParams.codeGenType
+  return query
+}
+
+const syncRouteQuery = () => {
+  void router.replace({ path: route.path, query: buildRouteQuery() }).catch(() => undefined)
+}
 
 const fetchData = async () => {
   loading.value = true
@@ -117,13 +142,50 @@ const pagination = computed(() => {
 const doTableChange = (page: { current: number; pageSize: number }) => {
   searchParams.pageNum = page.current
   searchParams.pageSize = page.pageSize
+  syncRouteQuery()
   fetchData()
 }
 
 const doSearch = () => {
+  searchParams.appName = (searchParams.appName || '').trim()
+  const rawUserId = String(searchParams.userId ?? '').trim()
+  if (rawUserId) {
+    const parsed = Number(rawUserId)
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      message.warning('创建者用户 ID 需为正整数')
+      return
+    }
+    searchParams.userId = parsed
+  } else {
+    searchParams.userId = undefined
+  }
   searchParams.pageNum = 1
+  syncRouteQuery()
   fetchData()
 }
+
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.path !== '/admin/appManage') return
+    const next = {
+      pageNum: readQueryInt(route.query.pageNum, 1),
+      pageSize: readQueryInt(route.query.pageSize, 10),
+      appName: readQueryString(route.query.appName),
+      userId: readQueryPositiveNumber(route.query.userId),
+      codeGenType: readQueryString(route.query.codeGenType),
+    }
+    const same =
+      next.pageNum === searchParams.pageNum &&
+      next.pageSize === searchParams.pageSize &&
+      next.appName === (searchParams.appName || '') &&
+      next.userId === searchParams.userId &&
+      next.codeGenType === (searchParams.codeGenType || '')
+    if (same) return
+    Object.assign(searchParams, next)
+    fetchData()
+  },
+)
 
 const editApp = (app: API.AppVO) => {
   router.push(`/app/edit/${app.id}`)
