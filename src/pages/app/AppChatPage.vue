@@ -397,6 +397,8 @@ let buildFallbackTimer: number | null = null
 let chatTypingIdle = true
 let chatTypingWaiters: Array<() => void> = []
 let activeTyping: TypingController | null = null
+// 已收到实时文件流的工具调用 ID，用于 done 时区分走流式校准还是现有回放
+const liveStreamIds = new Set<string>()
 
 // 部署相关
 const deploying = ref(false)
@@ -720,6 +722,8 @@ const beginRound = () => {
     stopFallbackTimer = null
   }
   clearBuildFallback()
+  liveStreamIds.clear()
+  previewPanel.value?.abortFileStreams()
   previewPanel.value?.haltViewerPlayback()
   if (isOwner.value || isAdmin.value) {
     previewPanel.value?.setTab('code')
@@ -742,6 +746,9 @@ const failMessage = (index: number, text: string) => {
   activeTyping?.stop()
   activeTyping?.seal()
   activeTyping = null
+  liveStreamIds.clear()
+  previewPanel.value?.abortFileStreams()
+  previewPanel.value?.reloadTree()
   markPendingFailed(index)
   if (text) {
     msg.parts.push({ kind: 'text', text })
@@ -867,10 +874,30 @@ const handleToolAction = (aiMessageIndex: number, payload: StreamChunkPayload) =
       previewPanel.value?.removeTreePath(payload.path)
     } else if (payload.path && (payload.action === 'write' || payload.action === 'modify')) {
       previewPanel.value?.insertTreePath(payload.path)
-      if (isAutoFollowEnabled()) {
+      if (payload.action === 'write' && payload.id && liveStreamIds.delete(payload.id)) {
+        if (previewPanel.value?.hasLiveStream(payload.id)) {
+          // 已实时流式展示过，用落盘后的文件内容校准，不再走 2 秒回放
+          void previewPanel.value?.settleFileStream(payload.id)
+        } else if (!previewPanel.value?.hasLiveStream() && isAutoFollowEnabled()) {
+          // 流式缓冲已被清理（如同一轮先删后写同路径），回退到落盘后回放
+          previewPanel.value?.queuePlay(payload.path)
+        }
+      } else if (isAutoFollowEnabled()) {
         previewPanel.value?.queuePlay(payload.path)
       }
     }
+  }
+}
+
+// 写文件参数增量：代码逐字进入编辑器（仅自动跟随预览时展示）
+const handleFileStream = (payload: StreamChunkPayload) => {
+  const id = payload.id || ''
+  const path = payload.path || ''
+  if (!id || !path) return
+  liveStreamIds.add(id)
+  previewPanel.value?.insertTreePath(path)
+  if (isAutoFollowEnabled()) {
+    previewPanel.value?.applyFileStream(id, path, payload.data || '')
   }
 }
 
@@ -1049,6 +1076,10 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
           appendThinking(aiMessageIndex, payload.data || '')
           return
         }
+        if (payload && payload.type === 'file_stream') {
+          handleFileStream(payload)
+          return
+        }
         typing.append(payload && payload.type === 'ai_response' ? (payload.data || '') : content)
       } catch (error) {
         console.error('解析消息失败:', error)
@@ -1072,6 +1103,8 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
       isGenerating.value = false
       markPendingFailed(aiMessageIndex)
       registerSwitchIntent()
+      liveStreamIds.clear()
+      void previewPanel.value?.settleActiveFileStream()
       typing.end(refreshAfterGeneration)
     })
 
@@ -1111,6 +1144,8 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
         isGenerating.value = false
         markPendingFailed(aiMessageIndex)
         registerSwitchIntent()
+        liveStreamIds.clear()
+        previewPanel.value?.abortFileStreams()
         typing.end(refreshAfterGeneration)
       } else {
         handleError(new Error('SSE连接错误'), aiMessageIndex)
@@ -1167,6 +1202,8 @@ const stopFinally = () => {
   activeTyping?.seal()
   activeTyping = null
   const index = activeRoundAiIndex
+  liveStreamIds.clear()
+  previewPanel.value?.abortFileStreams()
   if (index !== null) {
     markPendingFailed(index)
     const msg = messages.value[index]

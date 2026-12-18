@@ -91,6 +91,19 @@ const queuePlay = (path: string) => {
   viewerRef.value?.queuePlay(path)
 }
 
+const applyFileStream = (id: string, path: string, data: string) => {
+  if (!canViewCode.value || activeTab.value !== 'code') return
+  viewerRef.value?.applyFileStream(id, path, data)
+}
+
+const settleFileStream = (id: string) => viewerRef.value?.settleFileStream(id)
+
+const settleActiveFileStream = () => viewerRef.value?.settleActiveFileStream()
+
+const hasLiveStream = (id?: string) => viewerRef.value?.hasLiveStream(id) ?? false
+
+const abortFileStreams = () => viewerRef.value?.abortFileStreams()
+
 const flushPlayback = () => viewerRef.value?.flushPlayback()
 
 const whenIdle = (): Promise<void> => viewerRef.value?.whenIdle() ?? Promise.resolve()
@@ -150,6 +163,11 @@ defineExpose({
   isViewerShowing,
   cancelViewerAutoPlay,
   haltViewerPlayback,
+  applyFileStream,
+  settleFileStream,
+  settleActiveFileStream,
+  hasLiveStream,
+  abortFileStreams,
   reloadTree,
   insertTreePath,
   removeTreePath,

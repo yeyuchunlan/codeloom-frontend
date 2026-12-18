@@ -19,6 +19,7 @@ let controller: AbortController | null = null
 let fetchToken = 0
 let rafId: number | null = null
 let idleWaiters: Array<() => void> = []
+let liveStream: { id: string; path: string; text: string } | null = null
 
 const isIdle = () => batchTimer === null && pendingPath === null && !loading.value && !isPlaying.value
 
@@ -62,12 +63,14 @@ const haltPlayback = () => {
 const clearViewer = () => {
   cancelAuto()
   stopAnimation()
+  liveStream = null
   currentPath.value = ''
   displayText.value = ''
   checkIdle()
 }
 
 const clearIfPath = (path: string) => {
+  if (liveStream?.path === path) liveStream = null
   if (currentPath.value === path) {
     clearViewer()
   }
@@ -120,10 +123,58 @@ const fetchContent = async (path: string): Promise<string | null> => {
 const openFile = async (path: string) => {
   cancelAuto()
   stopAnimation()
+  if (liveStream && liveStream.path === path) {
+    currentPath.value = path
+    displayText.value = liveStream.text
+    loading.value = false
+    return
+  }
   const text = await fetchContent(path)
   if (text === null) return
   currentPath.value = path
   displayText.value = text
+}
+
+// 模型正在生成的 writeFile 参数增量：直接累积成编辑器内容（不落盘、不占 fetch）
+const applyFileStream = (id: string, path: string, data: string) => {
+  if (!id || !path) return
+  if (!liveStream || liveStream.id !== id) {
+    cancelAuto()
+    stopAnimation()
+    loading.value = false
+    liveStream = { id, path, text: '' }
+    currentPath.value = path
+  }
+  liveStream.text += data
+  displayText.value = liveStream.text
+}
+
+const hasLiveStream = (id?: string) => liveStream !== null && (id === undefined || liveStream.id === id)
+
+// 工具执行完成后用服务端文件内容校准流式结果
+const settleFileStream = async (id: string) => {
+  if (!liveStream || liveStream.id !== id) return
+  const targetPath = liveStream.path
+  liveStream = null
+  if (currentPath.value !== targetPath) return
+  const text = await fetchContent(targetPath)
+  if (text !== null && currentPath.value === targetPath) {
+    displayText.value = text
+  }
+}
+
+const settleActiveFileStream = async () => {
+  if (liveStream) await settleFileStream(liveStream.id)
+}
+
+// 停止/失败：文件实际未写入，丢弃流式缓冲并清掉正在展示的半成品
+const abortFileStreams = () => {
+  if (!liveStream) return
+  const targetPath = liveStream.path
+  liveStream = null
+  if (currentPath.value === targetPath) {
+    clearViewer()
+  }
 }
 
 const runPending = async () => {
@@ -212,6 +263,11 @@ defineExpose({
   haltPlayback,
   clearIfPath,
   isShowing,
+  hasLiveStream,
+  applyFileStream,
+  settleFileStream,
+  settleActiveFileStream,
+  abortFileStreams,
 })
 </script>
 
