@@ -53,14 +53,12 @@
           </span>
         </header>
 
-        <!-- 消息区域 -->
         <div class="messages-wrap">
           <div
             ref="messagesContainer"
             class="messages-container cl-scroll"
             aria-label="对话消息列表"
           >
-            <!-- 加载更多按钮 -->
             <div v-if="hasMoreHistory" class="load-more-container">
               <SketchButton
                 variant="link"
@@ -260,7 +258,6 @@
       </aside>
     </div>
 
-    <!-- 应用详情弹窗 -->
     <AppDetailModal
       v-model:open="appDetailVisible"
       :app="appInfo"
@@ -269,7 +266,6 @@
       @delete="deleteApp"
     />
 
-    <!-- 部署成功弹窗 -->
     <DeploySuccessModal
       v-model:open="deployModalVisible"
       :deploy-url="deployUrl"
@@ -316,7 +312,6 @@ const route = useRoute()
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
 
-// 应用信息
 const appInfo = ref<API.AppVO>()
 const appId = ref<string | number>()
 
@@ -337,13 +332,11 @@ const atMessagesBottom = ref(true)
 const showScrollLatest = computed(() => historyLoaded.value && !atMessagesBottom.value)
 let messagesEndObserver: IntersectionObserver | null = null
 
-// 对话历史相关
 const loadingHistory = ref(false)
 const hasMoreHistory = ref(false)
 const lastCreateTime = ref<string>()
 const historyLoaded = ref(false)
 
-// 预览相关
 const previewUrl = ref('')
 const previewReady = ref(false)
 const previewPanel = ref<InstanceType<typeof AppPreviewPanel>>()
@@ -370,7 +363,6 @@ watch(previewUrl, (url, prev) => {
   }
 })
 
-// 回合与自动切换状态
 interface SwitchIntent {
   round: number
   used: boolean
@@ -400,12 +392,10 @@ let activeTyping: TypingController | null = null
 // 已收到实时文件流的工具调用 ID，用于 done 时区分走流式校准还是现有回放
 const liveStreamIds = new Set<string>()
 
-// 部署相关
 const deploying = ref(false)
 const deployModalVisible = ref(false)
 const deployUrl = ref('')
 
-// 构建状态相关
 const buildStatus = ref<API.BuildStatusVO>()
 let buildEventSource: EventSource | null = null
 let buildWatchdog: number | null = null
@@ -413,10 +403,8 @@ let buildWatchdog: number | null = null
 const isVueProject = computed(() => appInfo.value?.codeGenType === CodeGenTypeEnum.VUE_PROJECT)
 const isBuilding = computed(() => buildStatus.value?.status === 'building')
 
-// 下载相关
 const downloading = ref(false)
 
-// 可视化编辑相关
 const isEditMode = ref(false)
 const selectedElementInfo = ref<ElementInfo | null>(null)
 const visualEditor = new VisualEditor({
@@ -425,7 +413,6 @@ const visualEditor = new VisualEditor({
   },
 })
 
-// 权限相关
 const isOwner = computed(() => {
   return appInfo.value?.userId === loginUserStore.loginUser.id
 })
@@ -434,7 +421,6 @@ const isAdmin = computed(() => {
   return loginUserStore.loginUser.userRole === 'admin'
 })
 
-// 应用详情相关
 const appDetailVisible = ref(false)
 
 // 右侧检查器只承载现有应用信息、构建状态和选中元素，不新增业务数据
@@ -463,7 +449,6 @@ const toggleInspector = () => {
   inspectorCollapsed.value = !inspectorCollapsed.value
 }
 
-// 加载对话历史
 const loadChatHistory = async (isLoadMore = false) => {
   if (!appId.value || loadingHistory.value) return
   loadingHistory.value = true
@@ -472,7 +457,6 @@ const loadChatHistory = async (isLoadMore = false) => {
       appId: appId.value as unknown as number,
       pageSize: 10,
     }
-    // 如果是加载更多，传递最后一条消息的创建时间作为游标
     if (isLoadMore && lastCreateTime.value) {
       params.lastCreateTime = lastCreateTime.value
     }
@@ -480,7 +464,6 @@ const loadChatHistory = async (isLoadMore = false) => {
     if (res.data.code === 0 && res.data.data) {
       const chatHistories = res.data.data.records || []
       if (chatHistories.length > 0) {
-        // 将对话历史转换为消息格式，并按时间正序排列（老消息在前）
         const historyMessages: ChatMessage[] = chatHistories
           .map((chat, index) => {
             const isAi = chat.messageType !== 'user'
@@ -498,17 +481,13 @@ const loadChatHistory = async (isLoadMore = false) => {
               createTime: chat.createTime,
             }
           })
-          .reverse() // 反转数组，让老消息在前
+          .reverse() // 接口按新→旧返回，反转为老消息在前
         if (isLoadMore) {
-          // 加载更多时，将历史消息添加到开头
           messages.value.unshift(...historyMessages)
         } else {
-          // 初始加载，直接设置消息列表
           messages.value = historyMessages
         }
-        // 更新游标
         lastCreateTime.value = chatHistories[chatHistories.length - 1]?.createTime
-        // 检查是否还有更多历史
         hasMoreHistory.value = chatHistories.length === 10
       } else {
         hasMoreHistory.value = false
@@ -523,7 +502,6 @@ const loadChatHistory = async (isLoadMore = false) => {
   }
 }
 
-// 加载更多历史消息
 const loadMoreHistory = async () => {
   const el = messagesContainer.value
   const prevHeight = el?.scrollHeight ?? 0
@@ -535,7 +513,6 @@ const loadMoreHistory = async () => {
   }
 }
 
-// 获取应用信息；scrollToLatest 用于进入页面时定位到最新消息
 const fetchAppInfo = async (scrollToLatest = true) => {
   const id = route.params.id as string
   if (!id) {
@@ -551,9 +528,7 @@ const fetchAppInfo = async (scrollToLatest = true) => {
     if (res.data.code === 0 && res.data.data) {
       appInfo.value = res.data.data
 
-      // 先加载对话历史
       await loadChatHistory()
-      // 进入已有对话时直接定位到最新消息
       if (scrollToLatest && messages.value.length > 0) {
         await nextTick()
         scrollToBottom()
@@ -566,7 +541,6 @@ const fetchAppInfo = async (scrollToLatest = true) => {
       if (isVueProject.value) {
         await loadBuildStatus()
       }
-      // 检查是否需要自动发送初始提示词
       // 只有在是自己的应用且没有对话历史时才自动发送
       if (
         appInfo.value.initPrompt &&
@@ -587,9 +561,7 @@ const fetchAppInfo = async (scrollToLatest = true) => {
   }
 }
 
-// 发送初始消息
 const sendInitialMessage = async (prompt: string) => {
-  // 添加用户消息
   messages.value.push({
     key: nextLocalMessageKey(),
     type: 'user',
@@ -597,7 +569,6 @@ const sendInitialMessage = async (prompt: string) => {
     parts: [{ kind: 'text', text: prompt }],
   })
 
-  // 添加AI消息占位符
   const aiMessageIndex = messages.value.length
   messages.value.push({
     key: nextLocalMessageKey(),
@@ -611,13 +582,11 @@ const sendInitialMessage = async (prompt: string) => {
   await nextTick()
   scrollToBottom()
 
-  // 开始生成
   beginRound()
   isGenerating.value = true
   await generateCode(prompt, aiMessageIndex)
 }
 
-// 发送消息
 const sendMessage = async () => {
   if (!userInput.value.trim() || isGenerating.value) {
     return
@@ -642,7 +611,6 @@ const sendMessage = async () => {
   }
   userInput.value = ''
 
-  // 添加用户消息
   messages.value.push({
     key: nextLocalMessageKey(),
     type: 'user',
@@ -650,7 +618,6 @@ const sendMessage = async () => {
     parts: [{ kind: 'text', text: finalMessage }],
   })
 
-  // 发送后清除选中元素并退出编辑模式
   if (selectedElementInfo.value) {
     clearSelectedElement()
     if (isEditMode.value) {
@@ -658,7 +625,6 @@ const sendMessage = async () => {
     }
   }
 
-  // 添加AI消息占位符
   const aiMessageIndex = messages.value.length
   messages.value.push({
     key: nextLocalMessageKey(),
@@ -672,7 +638,6 @@ const sendMessage = async () => {
   await nextTick()
   scrollToBottom()
 
-  // 开始生成
   beginRound()
   isGenerating.value = true
   await generateCode(finalMessage, aiMessageIndex)
@@ -1021,7 +986,6 @@ const createTyping = (aiMessageIndex: number): TypingController => {
   return { append, seal, end, stop }
 }
 
-// 生成代码 - 使用 EventSource 处理流式响应
 const generateCode = async (userMessage: string, aiMessageIndex: number) => {
   let eventSource: EventSource | null = null
   let streamCompleted = false
@@ -1052,12 +1016,10 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
       }, 300)
     }
 
-    // 处理接收到的消息
     eventSource.onmessage = function (event) {
       if (streamCompleted) return
 
       try {
-        // 解析JSON包装的数据
         const parsed = JSON.parse(event.data)
         const content = parsed.d
         if (content === undefined || content === null) return
@@ -1089,7 +1051,6 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
       }
     }
 
-    // 处理done事件
     eventSource.addEventListener('done', function () {
       if (streamCompleted) return
 
@@ -1130,10 +1091,8 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
       }
     })
 
-    // 处理错误
     eventSource.onerror = function () {
       if (streamCompleted || !isGenerating.value) return
-      // 检查是否是正常的连接关闭
       if (eventSource?.readyState === EventSource.CONNECTING) {
         streamCompleted = true
         if (currentChatSource === eventSource) currentChatSource = null
@@ -1159,7 +1118,6 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
   }
 }
 
-// 错误处理函数
 const handleError = (error: unknown, aiMessageIndex: number) => {
   console.error('生成代码失败：', error)
   currentChatSource?.close()
@@ -1248,7 +1206,6 @@ const stopFinally = () => {
   }
 }
 
-// 关闭构建状态 SSE
 const closeBuildStatusStream = () => {
   if (buildWatchdog !== null) {
     clearTimeout(buildWatchdog)
@@ -1331,7 +1288,6 @@ const subscribeBuildStatus = () => {
   }, 10000)
 }
 
-// 获取构建状态快照
 const loadBuildStatus = async () => {
   if (!appId.value || !isVueProject.value) return
   try {
@@ -1347,7 +1303,6 @@ const loadBuildStatus = async () => {
   }
 }
 
-// 手动重新构建
 const rebuildApp = async () => {
   if (!appId.value) return
   // 手动构建视为用户操作：失效本轮自动切预览意图
@@ -1369,7 +1324,6 @@ const rebuildApp = async () => {
   }
 }
 
-// 更新预览
 const updatePreview = () => {
   if (!appId.value) return
   const codeGenType = appInfo.value?.codeGenType || CodeGenTypeEnum.HTML
@@ -1410,7 +1364,6 @@ const setupViewportSync = () => {
   }
 }
 
-// 下载应用代码 ZIP
 const downloadCode = async () => {
   if (!appId.value) return
   downloading.value = true
@@ -1438,7 +1391,6 @@ const downloadCode = async () => {
   }
 }
 
-// 部署应用
 const deployApp = async () => {
   if (!appId.value) {
     message.error('应用ID不存在')
@@ -1477,21 +1429,18 @@ const deployApp = async () => {
   }
 }
 
-// 在新窗口打开预览
 const openInNewTab = () => {
   if (previewUrl.value) {
     window.open(previewUrl.value, '_blank', 'noopener,noreferrer')
   }
 }
 
-// 打开部署的网站
 const openDeployedSite = () => {
   if (deployUrl.value) {
     window.open(deployUrl.value, '_blank', 'noopener,noreferrer')
   }
 }
 
-// iframe加载完成
 const onIframeLoad = () => {
   previewReady.value = true
   if (pendingPreviewRefresh) {
@@ -1512,7 +1461,6 @@ const onIframeLoad = () => {
   }
 }
 
-// 切换可视化编辑模式
 const toggleEditMode = () => {
   const iframe = document.querySelector('.preview-iframe') as HTMLIFrameElement
   if (!iframe || !previewReady.value) {
@@ -1538,14 +1486,12 @@ const getInputPlaceholder = () => {
   return '请描述你想生成的网站，越详细效果越好哦'
 }
 
-// 编辑应用
 const editApp = () => {
   if (appInfo.value?.id) {
     router.push(`/app/edit/${appInfo.value.id}`)
   }
 }
 
-// 删除应用
 const deleteApp = async () => {
   if (!appInfo.value?.id) return
 
@@ -1564,12 +1510,10 @@ const deleteApp = async () => {
   }
 }
 
-// 接收预览 iframe 回传的选中元素消息
 const handleIframeMessage = (event: MessageEvent) => {
   visualEditor.handleIframeMessage(event)
 }
 
-// 页面加载时获取应用信息
 onMounted(() => {
   fetchAppInfo()
   setupViewportSync()
@@ -1603,7 +1547,6 @@ const handleBeforeUnload = (event: BeforeUnloadEvent) => {
   event.returnValue = ''
 }
 
-// 清理资源
 onUnmounted(() => {
   closeBuildStatusStream()
   clearBuildFallback()

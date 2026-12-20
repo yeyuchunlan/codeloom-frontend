@@ -12,7 +12,7 @@ export interface ChatThinkingPart {
 
 export interface ChatActionPart {
   kind: 'action'
-  /** 动作类型：write / modify / delete / read / list / image / illustration / logo / search / other */
+  /** 动作类型：write / modify / delete / read / list / image / search / fetch / other（illustration / logo 为旧动作，仅历史回放） */
   action: string
   summary: string
   path?: string

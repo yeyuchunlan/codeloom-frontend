@@ -124,7 +124,6 @@ const removePath = (path: string) => {
 
 const expandPath = (path: string) => {
   const parts = path.split('/').filter(Boolean)
-  // 目录本身也要展开
   const dirs = new Set(collapsedDirs.value)
   let prefix = ''
   parts.forEach((segment, index) => {

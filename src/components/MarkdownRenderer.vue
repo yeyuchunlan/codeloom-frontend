@@ -4,7 +4,6 @@ import MarkdownIt from 'markdown-it'
 
 interface Props {
   content: string
-  // 流式输出中：显示尾部光标
   streaming?: boolean
 }
 

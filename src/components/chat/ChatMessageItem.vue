@@ -5,6 +5,7 @@ import {
   FileText,
   FolderOpen,
   Image as ImageIcon,
+  Link,
   Palette,
   Pencil,
   Search,
@@ -43,9 +44,11 @@ const ACTION_ICONS: Record<string, unknown> = {
   read: FileText,
   list: FolderOpen,
   image: ImageIcon,
+  search: Search,
+  fetch: Link,
+  // illustration/logo 为旧工具动作，保留供历史事件回放
   illustration: Palette,
   logo: Sparkles,
-  search: Search,
   other: Wrench,
 }
 
