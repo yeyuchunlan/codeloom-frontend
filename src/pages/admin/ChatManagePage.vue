@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { Search } from 'lucide-vue-next'
-import { listAllChatHistoryByPageForAdmin } from '@/api/chatHistoryController'
-import { formatTime } from '@/utils/time'
+import { getChatHistoryById, listAllChatHistoryByPageForAdmin } from '@/api/chatHistoryController'
+import { DATE_RANGE_PRESETS, formatTime } from '@/utils/time'
 import { stripActionMarker } from '@/utils/chatActionMarker'
+import { shortId } from '@/utils/id'
 import {
+  readQueryId,
   readQueryInt,
-  readQueryPositiveNumber,
+  readQueryPageSize,
   readQueryString,
 } from '@/utils/query'
 import SketchButton from '@/components/ui/SketchButton.vue'
@@ -22,88 +24,85 @@ const router = useRouter()
 
 const columns = [
   {
-    title: 'ID',
-    dataIndex: 'id',
+    title: '时间',
+    dataIndex: 'createTime',
     width: 170,
   },
   {
-    title: '消息内容',
-    dataIndex: 'message',
-  },
-  {
-    title: '消息类型',
-    dataIndex: 'messageType',
-    width: 100,
-  },
-  {
-    title: '应用ID',
+    title: '应用',
     dataIndex: 'appId',
     width: 170,
   },
   {
-    title: '用户ID',
+    title: '用户',
     dataIndex: 'userId',
-    width: 170,
+    width: 150,
   },
   {
-    title: '创建时间',
-    dataIndex: 'createTime',
-    width: 160,
+    title: '类型',
+    dataIndex: 'messageType',
+    width: 100,
+  },
+  {
+    title: '消息预览',
+    dataIndex: 'messagePreview',
   },
   {
     title: '操作',
     key: 'action',
-    width: 190,
+    width: 200,
+    fixed: 'right',
   },
 ]
 
-const data = ref<API.ChatHistory[]>([])
+const data = ref<API.ChatHistoryAdminVO[]>([])
 const total = ref(0)
 const loading = ref(false)
-// 消息内容默认折叠 3 行：记录展开的行，以及实际超出 3 行的行
-const expandedMessageIds = ref<Set<string>>(new Set())
-const overflowMessageIds = ref<Set<string>>(new Set())
 
-// 对话历史消息可能带动作行机器标记，管理端只展示人类文案
-const displayMessage = (record: API.ChatHistory) => stripActionMarker(record.message || '')
-
-const isMessageExpanded = (id: number | undefined) => expandedMessageIds.value.has(String(id))
-
-const canToggleMessage = (id: number | undefined) =>
-  isMessageExpanded(id) || overflowMessageIds.value.has(String(id))
-
-const toggleMessage = (id: number | undefined) => {
-  const key = String(id)
-  const next = new Set(expandedMessageIds.value)
-  if (next.has(key)) {
-    next.delete(key)
-  } else {
-    next.add(key)
-  }
-  expandedMessageIds.value = next
-}
-
-const measureMessageOverflow = () => {
-  const overflow = new Set<string>()
-  document.querySelectorAll<HTMLElement>('.message-text[data-msg-id]').forEach((el) => {
-    const id = el.dataset.msgId
-    // 已展开的行隐藏了 max-height，跳过测量；按钮仍由 canToggleMessage 保留
-    if (!id || expandedMessageIds.value.has(id)) return
-    if (el.scrollHeight > el.clientHeight + 1) {
-      overflow.add(id)
-    }
-  })
-  overflowMessageIds.value = overflow
-}
-
-const searchParams = reactive<API.ChatHistoryQueryRequest>({
+const readRouteFilters = () => ({
   pageNum: readQueryInt(route.query.pageNum, 1),
-  pageSize: readQueryInt(route.query.pageSize, 10),
+  pageSize: readQueryPageSize(route.query.pageSize, 10, 50),
   message: readQueryString(route.query.message) || undefined,
   messageType: readQueryString(route.query.messageType) || undefined,
-  appId: readQueryPositiveNumber(route.query.appId),
-  userId: readQueryPositiveNumber(route.query.userId),
+  appId: readQueryId(route.query.appId),
+  userId: readQueryId(route.query.userId),
+  startDate: readQueryString(route.query.startDate) || undefined,
+  endDate: readQueryString(route.query.endDate) || undefined,
 })
+
+const searchParams = reactive(readRouteFilters())
+
+const snapshotFilters = () => ({
+  pageNum: searchParams.pageNum,
+  pageSize: searchParams.pageSize,
+  message: searchParams.message || undefined,
+  messageType: searchParams.messageType || undefined,
+  appId: searchParams.appId || undefined,
+  userId: searchParams.userId || undefined,
+  startDate: searchParams.startDate || undefined,
+  endDate: searchParams.endDate || undefined,
+})
+
+let lastAppliedFilterKey = JSON.stringify(snapshotFilters())
+
+const dateRange = computed<[string, string] | null | undefined>({
+  get: () =>
+    searchParams.startDate && searchParams.endDate
+      ? ([searchParams.startDate, searchParams.endDate] as [string, string])
+      : undefined,
+  set: (value: [string, string] | null | undefined) => {
+    searchParams.startDate = value?.[0] || undefined
+    searchParams.endDate = value?.[1] || undefined
+  },
+})
+
+const drawerHistoryId = computed(() => readQueryId(route.query.historyId))
+
+const hasAppId = computed(() => /^[1-9]\d*$/.test(String(searchParams.appId ?? '').trim()))
+
+const messageSearchBlocked = computed(
+  () => Boolean((searchParams.message || '').trim()) && !hasAppId.value && !searchParams.startDate,
+)
 
 const buildRouteQuery = () => {
   const query: Record<string, string> = {}
@@ -115,35 +114,41 @@ const buildRouteQuery = () => {
   if (searchParams.messageType) query.messageType = searchParams.messageType
   if (searchParams.appId) query.appId = String(searchParams.appId)
   if (searchParams.userId) query.userId = String(searchParams.userId)
+  if (searchParams.startDate) query.startDate = searchParams.startDate
+  if (searchParams.endDate) query.endDate = searchParams.endDate
+  if (drawerHistoryId.value) query.historyId = String(drawerHistoryId.value)
   return query
 }
 
 const syncRouteQuery = () => {
+  lastAppliedFilterKey = JSON.stringify(snapshotFilters())
   void router.replace({ path: route.path, query: buildRouteQuery() }).catch(() => undefined)
 }
 
 const fetchData = async () => {
   loading.value = true
-  // 翻页/搜索后恢复折叠，避免展开状态串页
-  expandedMessageIds.value = new Set()
-  overflowMessageIds.value = new Set()
   try {
     const res = await listAllChatHistoryByPageForAdmin({
-      ...searchParams,
+      pageNum: searchParams.pageNum,
+      pageSize: searchParams.pageSize,
+      message: searchParams.message || undefined,
+      messageType: searchParams.messageType || undefined,
+      appId: searchParams.appId as unknown as number,
+      userId: searchParams.userId as unknown as number,
+      startTime: searchParams.startDate ? `${searchParams.startDate}T00:00:00` : undefined,
+      endTime: searchParams.endDate ? `${searchParams.endDate}T23:59:59` : undefined,
     })
-    if (res.data.data) {
+    if (res.data.code === 0 && res.data.data) {
       data.value = res.data.data.records ?? []
       total.value = Number(res.data.data.totalRow) || 0
     } else {
-      message.error('获取数据失败，' + res.data.message)
+      message.error('获取数据失败：' + res.data.message)
     }
   } catch (error) {
     console.error('获取数据失败：', error)
     message.error('获取数据失败')
   } finally {
     loading.value = false
-    await nextTick()
-    measureMessageOverflow()
   }
 }
 
@@ -157,6 +162,7 @@ const pagination = computed(() => {
     pageSize: searchParams.pageSize ?? 10,
     total: total.value,
     showSizeChanger: true,
+    pageSizeOptions: ['10', '20', '50'],
     showTotal: (total: number) => `共 ${total} 条`,
   }
 })
@@ -176,12 +182,15 @@ const doSearch = () => {
       searchParams[key] = undefined
       continue
     }
-    const parsed = Number(raw)
-    if (!Number.isInteger(parsed) || parsed <= 0) {
+    if (!/^[1-9]\d*$/.test(raw)) {
       message.warning(key === 'appId' ? '应用 ID 需为正整数' : '用户 ID 需为正整数')
       return
     }
-    searchParams[key] = parsed
+    searchParams[key] = raw
+  }
+  if (messageSearchBlocked.value) {
+    message.warning('搜索消息内容需先指定应用或时间范围')
+    return
   }
   searchParams.pageNum = 1
   syncRouteQuery()
@@ -192,30 +201,90 @@ watch(
   () => route.fullPath,
   () => {
     if (route.path !== '/admin/chatManage') return
-    const next = {
-      pageNum: readQueryInt(route.query.pageNum, 1),
-      pageSize: readQueryInt(route.query.pageSize, 10),
-      message: readQueryString(route.query.message),
-      messageType: readQueryString(route.query.messageType),
-      appId: readQueryPositiveNumber(route.query.appId),
-      userId: readQueryPositiveNumber(route.query.userId),
-    }
-    const same =
-      next.pageNum === searchParams.pageNum &&
-      next.pageSize === searchParams.pageSize &&
-      next.message === (searchParams.message || '') &&
-      next.messageType === (searchParams.messageType || '') &&
-      next.appId === searchParams.appId &&
-      next.userId === searchParams.userId
-    if (same) return
+    const next = readRouteFilters()
+    const key = JSON.stringify(next)
+    if (key === lastAppliedFilterKey) return
+    lastAppliedFilterKey = key
     Object.assign(searchParams, next)
     fetchData()
   },
 )
 
-const viewAppChat = (appId: number | undefined) => {
+const previewText = (record: API.ChatHistoryAdminVO) => {
+  const text = stripActionMarker(record.messagePreview || '')
+  return text || '—'
+}
+
+// ---------- 消息全文抽屉 ----------
+
+const detail = ref<API.ChatHistoryVO>()
+const detailLoading = ref(false)
+let detailToken = 0
+
+const updateDrawerQuery = (historyId?: string) => {
+  const next: Record<string, string> = {}
+  Object.entries({ ...route.query, historyId: historyId || undefined }).forEach(
+    ([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        next[key] = String(value)
+      }
+    },
+  )
+  return router.replace({ path: '/admin/chatManage', query: next }).catch(() => undefined)
+}
+
+const openDetail = (record: API.ChatHistoryAdminVO) => {
+  if (!record.id) return
+  void updateDrawerQuery(String(record.id))
+}
+
+const closeDrawer = () => {
+  void updateDrawerQuery(undefined)
+}
+
+const fetchDetail = async (historyId: string) => {
+  const token = ++detailToken
+  detailLoading.value = true
+  detail.value = undefined
+  try {
+    const res = await getChatHistoryById({ id: historyId as unknown as number })
+    if (token !== detailToken) return
+    if (res.data.code === 0 && res.data.data) {
+      detail.value = res.data.data
+    } else {
+      message.error('加载消息详情失败：' + res.data.message)
+    }
+  } catch (error) {
+    if (token !== detailToken) return
+    console.error('加载消息详情失败：', error)
+    message.error('加载消息详情失败')
+  } finally {
+    if (token === detailToken) detailLoading.value = false
+  }
+}
+
+watch(
+  drawerHistoryId,
+  (historyId) => {
+    if (historyId) {
+      void fetchDetail(historyId)
+      return
+    }
+    detailToken += 1
+    detail.value = undefined
+    detailLoading.value = false
+  },
+  { immediate: true },
+)
+
+const goEventManage = (appId?: string | number) => {
+  if (!appId) return
+  void router.push({ path: '/admin/eventManage', query: { appId: String(appId) } })
+}
+
+const viewAppChat = (appId?: string | number) => {
   if (appId) {
-    router.push(`/app/chat/${appId}`)
+    void router.push(`/app/chat/${appId}`)
   }
 }
 </script>
@@ -227,7 +296,7 @@ const viewAppChat = (appId: number | undefined) => {
         <span class="admin-page-kicker">Admin index / 03</span>
         <h1 class="admin-page-title">对话管理</h1>
         <p class="admin-page-description">
-          按消息内容、类型和归属筛选生成对话，快速进入对应应用上下文。
+          按应用、用户、类型与时间范围检索生成对话，查看消息预览并进入全文详情。
         </p>
       </div>
       <span class="admin-page-mark">Table / Messages</span>
@@ -236,11 +305,11 @@ const viewAppChat = (appId: number | undefined) => {
     <SketchCard flush class="admin-table-card">
       <div class="admin-toolbar">
         <a-form layout="inline" :model="searchParams" class="admin-filter-form" @finish="doSearch">
-          <a-form-item label="消息内容">
+          <a-form-item label="消息关键词">
             <SketchInput
               v-model:value="searchParams.message"
               class="admin-filter-control"
-              placeholder="输入消息内容"
+              placeholder="需配合应用或时间范围"
               aria-label="按消息内容搜索"
             />
           </a-form-item>
@@ -271,8 +340,19 @@ const viewAppChat = (appId: number | undefined) => {
               aria-label="按用户 ID 搜索"
             />
           </a-form-item>
+          <a-form-item label="时间范围">
+            <a-range-picker
+              v-model:value="dateRange"
+              value-format="YYYY-MM-DD"
+              format="YYYY-MM-DD"
+              :placeholder="['开始日期', '结束日期']"
+              :presets="DATE_RANGE_PRESETS"
+              class="date-range-picker"
+              aria-label="消息时间范围"
+            />
+          </a-form-item>
           <a-form-item class="admin-filter-actions">
-            <SketchButton variant="primary" html-type="submit">
+            <SketchButton variant="primary" html-type="submit" :disabled="messageSearchBlocked">
               搜索
               <template #icon>
                 <Search />
@@ -280,6 +360,9 @@ const viewAppChat = (appId: number | undefined) => {
             </SketchButton>
           </a-form-item>
         </a-form>
+        <p v-if="messageSearchBlocked" class="search-guard-hint">
+          仅输入关键词时无法搜索，请先指定应用 ID 或起始时间。
+        </p>
       </div>
 
       <a-table
@@ -288,41 +371,42 @@ const viewAppChat = (appId: number | undefined) => {
         :pagination="pagination"
         :loading="loading"
         row-key="id"
-        :scroll="{ x: 1200 }"
+        :scroll="{ x: 1280 }"
         @change="doTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'message'">
-            <div class="message-cell">
-              <div
-                class="message-text"
-                :class="{ 'message-text--expanded': isMessageExpanded(record.id) }"
-                :data-msg-id="record.id"
-              >
-                {{ displayMessage(record) }}
-              </div>
-              <button
-                v-if="canToggleMessage(record.id)"
-                type="button"
-                class="message-toggle"
-                @click="toggleMessage(record.id)"
-              >
-                {{ isMessageExpanded(record.id) ? '收起' : '展开' }}
-              </button>
+          <template v-if="column.dataIndex === 'createTime'">
+            {{ formatTime(record.createTime) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'appId'">
+            <div class="entity-cell">
+              <span class="entity-cell__name">{{ record.appName || '未命名应用' }}</span>
+              <code class="entity-cell__id" :title="String(record.appId)">{{ shortId(record.appId) }}</code>
+            </div>
+          </template>
+          <template v-else-if="column.dataIndex === 'userId'">
+            <div class="entity-cell">
+              <span class="entity-cell__name">{{ record.userName || '未知用户' }}</span>
+              <code class="entity-cell__id" :title="String(record.userId)">{{ shortId(record.userId) }}</code>
             </div>
           </template>
           <template v-else-if="column.dataIndex === 'messageType'">
-            <SketchTag :variant="record.messageType === 'user' ? 'outline' : 'dashed'">
+            <SketchTag :variant="record.messageType === 'user' ? 'outline' : 'dashed'" size="small">
               {{ record.messageType === 'user' ? '用户消息' : 'AI消息' }}
             </SketchTag>
           </template>
-          <template v-else-if="column.dataIndex === 'createTime'">
-            {{ formatTime(record.createTime) }}
+          <template v-else-if="column.dataIndex === 'messagePreview'">
+            <div class="preview-cell" :title="record.messagePreview">
+              {{ previewText(record) }}
+            </div>
           </template>
           <template v-else-if="column.key === 'action'">
             <div class="admin-table-actions">
-              <SketchButton size="small" @click="viewAppChat(record.appId)">
-                查看对话
+              <SketchButton size="small" @click="openDetail(record)">
+                详情
+              </SketchButton>
+              <SketchButton size="small" @click="goEventManage(record.appId)">
+                事件页
               </SketchButton>
             </div>
           </template>
@@ -331,17 +415,85 @@ const viewAppChat = (appId: number | undefined) => {
           <SketchEmptyState
             compact
             title="没有匹配的对话"
-            description="调整消息或归属条件后再试一次。"
+            description="调整关键词、归属或时间条件后再试一次。"
           />
         </template>
       </a-table>
 
       <div class="admin-table-note">
         <span class="admin-mobile-hint">表格较宽，建议横屏或桌面端操作。</span>
-        <span>对话记录用于排查生成问题，请按需查看。</span>
+        <span>列表仅返回 200 字符以内的消息预览，全文请在详情抽屉查看。</span>
         <span>{{ total }} records</span>
       </div>
     </SketchCard>
+
+    <a-drawer
+      :open="Boolean(drawerHistoryId)"
+      placement="right"
+      width="min(720px, 100vw)"
+      :body-style="{ padding: '16px 20px 24px' }"
+      @close="closeDrawer"
+    >
+      <template #title>
+        <div class="drawer-title">
+          <span>消息详情</span>
+          <span v-if="detail" class="drawer-title__meta">
+            {{ detail.messageType === 'user' ? '用户消息' : 'AI消息' }}
+          </span>
+        </div>
+      </template>
+
+      <div v-if="detailLoading" class="drawer-loading">加载详情中…</div>
+      <SketchEmptyState
+        v-else-if="!detail"
+        compact
+        title="未找到消息"
+        description="该消息可能已被删除，请重新选择。"
+      />
+      <template v-else>
+        <dl class="drawer-meta">
+          <div>
+            <dt>消息 ID</dt>
+            <dd><code>{{ detail.id }}</code></dd>
+          </div>
+          <div>
+            <dt>类型</dt>
+            <dd>{{ detail.messageType === 'user' ? '用户消息' : 'AI消息' }}</dd>
+          </div>
+          <div>
+            <dt>应用 ID</dt>
+            <dd><code>{{ detail.appId }}</code></dd>
+          </div>
+          <div>
+            <dt>用户 ID</dt>
+            <dd><code>{{ detail.userId }}</code></dd>
+          </div>
+          <div>
+            <dt>时间</dt>
+            <dd>{{ formatTime(detail.createTime) }}</dd>
+          </div>
+        </dl>
+
+        <section class="detail-block">
+          <span>消息全文</span>
+          <pre class="message-full">{{ detail.message }}</pre>
+        </section>
+
+        <details v-if="detail.reasoningContent" class="reasoning-fold">
+          <summary>深度思考（{{ detail.reasoningContent.length }} 字）</summary>
+          <pre>{{ detail.reasoningContent }}</pre>
+        </details>
+
+        <div class="drawer-actions">
+          <SketchButton variant="primary" size="small" @click="goEventManage(detail.appId)">
+            查看事件
+          </SketchButton>
+          <SketchButton size="small" @click="viewAppChat(detail.appId)">
+            打开应用对话
+          </SketchButton>
+        </div>
+      </template>
+    </a-drawer>
   </div>
 </template>
 
@@ -350,50 +502,162 @@ const viewAppChat = (appId: number | undefined) => {
   vertical-align: top;
 }
 
-.message-cell {
+.entity-cell {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  gap: 2px;
 }
 
-.message-text {
-  max-height: calc(1.7em * 3);
+.entity-cell__name {
+  color: var(--cl-ink);
+  font-weight: 600;
+}
+
+.entity-cell__id {
+  color: var(--cl-muted-strong);
+  font-family: var(--cl-font-mono);
+  font-size: 11px;
+}
+
+.preview-cell {
+  display: -webkit-box;
   overflow: hidden;
   color: var(--cl-muted-strong);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+.date-range-picker {
+  width: 260px !important;
+}
+
+.search-guard-hint {
+  margin: 10px 0 0;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+}
+
+.drawer-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.drawer-title__meta {
+  color: var(--cl-muted-strong);
+  font-size: 11px;
+}
+
+.drawer-loading {
+  padding: 14px 2px;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+}
+
+.drawer-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 18px;
+  margin: 0 0 14px;
+  font-size: 12px;
+}
+
+.drawer-meta > div {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+}
+
+.drawer-meta dt {
+  flex: none;
+  color: var(--cl-muted-strong);
+}
+
+.drawer-meta dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.drawer-meta code {
+  font-family: var(--cl-font-mono);
+  font-size: 11px;
+}
+
+.detail-block {
+  margin-bottom: 12px;
+}
+
+.detail-block > span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
+}
+
+.message-full {
+  max-height: 50vh;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-surface);
+  font-family: var(--cl-font-sans);
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.message-text--expanded {
-  max-height: none;
+.reasoning-fold {
+  margin-bottom: 14px;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-subtle);
 }
 
-.message-toggle {
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  padding: 4px 0;
-  border: 0;
-  background: transparent;
+.reasoning-fold summary {
+  padding: 10px 12px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
-  text-decoration: underline;
-  text-decoration-style: dashed;
-  text-underline-offset: 3px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.message-toggle:hover {
-  color: var(--cl-ink);
+.reasoning-fold pre {
+  max-height: 40vh;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-top: 1px dashed var(--cl-border);
+  font-family: var(--cl-font-mono);
+  font-size: 11px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 768px) {
-  .message-toggle {
-    min-height: 44px;
+.drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+@media (max-width: 820px) {
+  .date-range-picker {
+    width: 100% !important;
   }
 }
 
+@media (max-width: 600px) {
+  .drawer-meta {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

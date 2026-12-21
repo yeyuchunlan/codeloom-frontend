@@ -281,12 +281,10 @@ import { message } from 'ant-design-vue'
 import { useLoginUserStore } from '@/stores/loginUser'
 import {
   getAppVoById,
-  deployApp as deployAppApi,
   deleteApp as deleteAppApi,
-  getBuildStatus,
-  rebuildApp as rebuildAppApi,
-  cancelChatToGenCode,
 } from '@/api/appController'
+import { deployApp as deployAppApi, getBuildStatus, rebuildApp as rebuildAppApi } from '@/api/appBuildController'
+import { cancelChatToGenCode } from '@/api/appChatController'
 import { listAppChatHistory } from '@/api/chatHistoryController'
 import { downloadAppZip } from '@/api/manual/download'
 import { openBuildStatusStream, openChatStream } from '@/api/manual/stream'

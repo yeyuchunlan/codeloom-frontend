@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { ChevronDown, LogOut, UserRound } from 'lucide-vue-next'
+import { ChevronDown, FolderOpen, LogOut, UserRound } from 'lucide-vue-next'
 import { useLoginUserStore } from '@/stores/loginUser.ts'
 import { userLogout } from '@/api/userController.ts'
 import SketchAvatar from '@/components/ui/SketchAvatar.vue'
@@ -52,6 +52,10 @@ const doLogout = async () => {
     </button>
     <template #overlay>
       <a-menu>
+        <a-menu-item key="my-apps" @click="router.push('/my/apps')">
+          <FolderOpen aria-hidden="true" class="user-menu-logout-icon" />
+          我的应用
+        </a-menu-item>
         <a-menu-item key="profile" @click="router.push('/user/profile')">
           <UserRound aria-hidden="true" class="user-menu-logout-icon" />
           个人中心

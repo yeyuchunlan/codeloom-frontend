@@ -15,11 +15,17 @@ export const readQueryInt = (value: unknown, fallback: number): number => {
 }
 
 /**
- * 读取正数 query，非法或缺失时返回 undefined。
+ * 读取分页大小 query，并限制不超过 max。
  */
-export const readQueryPositiveNumber = (value: unknown): number | undefined => {
-  const raw = readQueryString(value)
-  if (!raw) return undefined
-  const num = Number(raw)
-  return Number.isFinite(num) && num > 0 ? num : undefined
+export const readQueryPageSize = (value: unknown, fallback = 10, max = 50): number => {
+  const size = readQueryInt(value, fallback)
+  return Math.min(size, max)
+}
+
+/**
+ * 读取 ID query（雪花 ID 超出 JS 安全整数范围，保持字符串）。
+ */
+export const readQueryId = (value: unknown): string | undefined => {
+  const raw = readQueryString(value).trim()
+  return /^[1-9]\d*$/.test(raw) ? raw : undefined
 }

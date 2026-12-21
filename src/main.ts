@@ -6,6 +6,7 @@ import router from './router'
 
 import {
   ConfigProvider,
+  DatePicker,
   Drawer,
   Dropdown,
   Form,
@@ -32,7 +33,7 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 app.use(cssinjs.StyleProvider)
-;[ConfigProvider, Drawer, Dropdown, Form, Image, InputNumber, Menu, Modal, Pagination, Popconfirm, Select, Table, Tooltip].forEach(
+;[ConfigProvider, DatePicker, Drawer, Dropdown, Form, Image, InputNumber, Menu, Modal, Pagination, Popconfirm, Select, Table, Tooltip].forEach(
   (component) => app.use(component),
 )
 

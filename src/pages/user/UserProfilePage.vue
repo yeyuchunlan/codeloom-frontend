@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { Camera, KeyRound, Save } from 'lucide-vue-next'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { updatePassword, updateSelf } from '@/api/userController'
+import { listMyTurns } from '@/api/chatHistoryController'
 import { uploadAvatar } from '@/api/manual/upload'
+import { formatTime } from '@/utils/time'
+import { stripActionMarker } from '@/utils/chatActionMarker'
 import SketchAvatar from '@/components/ui/SketchAvatar.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
+import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
 import SketchInput from '@/components/ui/SketchInput.vue'
 import SketchPasswordInput from '@/components/ui/SketchPasswordInput.vue'
 import SketchTextarea from '@/components/ui/SketchTextarea.vue'
@@ -16,6 +21,7 @@ const AVATAR_MAX_BYTES = 2 * 1024 * 1024
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
 const loginUserStore = useLoginUserStore()
+const router = useRouter()
 
 const profileForm = reactive({
   userName: '',
@@ -33,6 +39,54 @@ const passwordForm = reactive({
 })
 const savingPassword = ref(false)
 
+// ---------- 生成历史 ----------
+
+const HISTORY_PAGE_SIZE = 10
+const turns = ref<API.MyTurnVO[]>([])
+const historyLoading = ref(true)
+const historyLoadingMore = ref(false)
+const historyError = ref(false)
+const historyHasMore = ref(false)
+
+const loadTurns = async (append = false) => {
+  if (append && (historyLoadingMore.value || !historyHasMore.value)) return
+  const lastCreateTime = append ? turns.value[turns.value.length - 1]?.createTime : undefined
+  if (append) {
+    historyLoadingMore.value = true
+  } else {
+    historyLoading.value = true
+  }
+  historyError.value = false
+  try {
+    const res = await listMyTurns({ pageSize: HISTORY_PAGE_SIZE, lastCreateTime })
+    if (res.data.code === 0 && res.data.data) {
+      const records = res.data.data.records ?? []
+      turns.value = append ? [...turns.value, ...records] : records
+      historyHasMore.value = records.length === HISTORY_PAGE_SIZE
+    } else if (append) {
+      message.error('加载更多失败：' + res.data.message)
+    } else {
+      historyError.value = true
+    }
+  } catch (error) {
+    console.error('加载生成历史失败：', error)
+    if (append) {
+      message.error('加载更多失败，请重试')
+    } else {
+      historyError.value = true
+    }
+  } finally {
+    historyLoading.value = false
+    historyLoadingMore.value = false
+  }
+}
+
+const openTurn = (turn: API.MyTurnVO) => {
+  if (turn.appId) {
+    void router.push(`/app/chat/${turn.appId}`)
+  }
+}
+
 const fillFromLoginUser = () => {
   profileForm.userName = loginUserStore.loginUser.userName || ''
   profileForm.userProfile = loginUserStore.loginUser.userProfile || ''
@@ -43,6 +97,7 @@ onMounted(async () => {
     await loginUserStore.fetchLoginUser().catch(() => undefined)
   }
   fillFromLoginUser()
+  void loadTurns()
 })
 
 onBeforeUnmount(() => {
@@ -262,6 +317,62 @@ const savePassword = async () => {
         </div>
       </SketchCard>
     </div>
+
+    <SketchCard title="生成历史" class="history-card">
+      <template #extra>
+        <span class="history-hint">按时间倒序 · 仅展示当前账号的提示词</span>
+      </template>
+
+      <div v-if="historyLoading" class="history-state">加载生成历史中…</div>
+      <SketchEmptyState
+        v-else-if="historyError"
+        compact
+        title="生成历史加载失败"
+        description="网络或服务异常，请稍后重试。"
+      >
+        <template #actions>
+          <SketchButton variant="secondary" @click="loadTurns(false)">重新加载</SketchButton>
+        </template>
+      </SketchEmptyState>
+      <SketchEmptyState
+        v-else-if="turns.length === 0"
+        compact
+        title="还没有生成记录"
+        description="还没有生成记录，去工作台创建第一个应用吧"
+      >
+        <template #actions>
+          <SketchButton variant="primary" @click="router.push('/')">去工作台</SketchButton>
+        </template>
+      </SketchEmptyState>
+      <template v-else>
+        <ul class="history-list">
+          <li v-for="turn in turns" :key="turn.id">
+            <button type="button" class="history-item" @click="openTurn(turn)">
+              <div class="history-item__top">
+                <span class="history-item__app">{{ turn.appName || '未命名应用' }}</span>
+                <span class="history-item__time">
+                  {{ formatTime(turn.createTime, 'YYYY-MM-DD HH:mm') }}
+                </span>
+              </div>
+              <p class="history-item__preview">
+                {{ stripActionMarker(turn.messagePreview || '') || '—' }}
+              </p>
+            </button>
+          </li>
+        </ul>
+        <div class="history-more">
+          <SketchButton
+            v-if="historyHasMore"
+            variant="secondary"
+            :loading="historyLoadingMore"
+            @click="loadTurns(true)"
+          >
+            加载更多
+          </SketchButton>
+          <span v-else class="history-end">已展示全部记录</span>
+        </div>
+      </template>
+    </SketchCard>
   </div>
 </template>
 
@@ -356,6 +467,95 @@ const savePassword = async () => {
   height: 14px;
   flex: none;
   margin-top: 1px;
+}
+
+.history-card {
+  margin-top: 20px;
+}
+
+.history-hint {
+  color: var(--cl-muted-strong);
+  font-size: 11px;
+}
+
+.history-state {
+  padding: 14px 2px;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 12px;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--cl-duration) var(--cl-ease),
+    background-color var(--cl-duration) var(--cl-ease);
+}
+
+.history-item:hover {
+  border-color: var(--cl-ink);
+  background: var(--cl-subtle);
+}
+
+.history-item__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.history-item__app {
+  color: var(--cl-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.history-item__time {
+  color: var(--cl-muted-strong);
+  font-family: var(--cl-font-mono);
+  font-size: 11px;
+}
+
+.history-item__preview {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.history-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.history-end {
+  color: var(--cl-muted-strong);
+  font-size: 11px;
 }
 
 @media (max-width: 900px) {

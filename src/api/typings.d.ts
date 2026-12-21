@@ -35,6 +35,8 @@ declare namespace API {
     deployKey?: string
     priority?: number
     userId?: number
+    startTime?: string
+    endTime?: string
   }
 
   type AppUpdateRequest = {
@@ -55,6 +57,10 @@ declare namespace API {
     createTime?: string
     updateTime?: string
     user?: UserVO
+    turnCount?: number
+    errorCount?: number
+    lastGenTime?: string
+    lastTurnStatus?: string
   }
 
   type BaseResponseAppVO = {
@@ -78,6 +84,12 @@ declare namespace API {
   type BaseResponseChatEventLog = {
     code?: number
     data?: ChatEventLog
+    message?: string
+  }
+
+  type BaseResponseChatHistoryVO = {
+    code?: number
+    data?: ChatHistoryVO
     message?: string
   }
 
@@ -123,15 +135,27 @@ declare namespace API {
     message?: string
   }
 
-  type BaseResponsePageChatHistory = {
+  type BaseResponsePageChatHistoryAdminVO = {
     code?: number
-    data?: PageChatHistory
+    data?: PageChatHistoryAdminVO
+    message?: string
+  }
+
+  type BaseResponsePageChatHistoryVO = {
+    code?: number
+    data?: PageChatHistoryVO
     message?: string
   }
 
   type BaseResponsePageChatTurnSummaryVO = {
     code?: number
     data?: PageChatTurnSummaryVO
+    message?: string
+  }
+
+  type BaseResponsePageMyTurnVO = {
+    code?: number
+    data?: PageMyTurnVO
     message?: string
   }
 
@@ -177,7 +201,6 @@ declare namespace API {
   type ChatEventLog = {
     id?: number
     appId?: number
-    memoryId?: string
     turnId?: string
     seq?: number
     round?: number
@@ -190,8 +213,11 @@ declare namespace API {
     toolCallId?: string
     toolName?: string
     toolResult?: string
+    summaryUpToId?: number
     userId?: number
     createTime?: string
+    updateTime?: string
+    isDelete?: number
   }
 
   type ChatEventQueryRequest = {
@@ -218,16 +244,15 @@ declare namespace API {
     contentPreview?: string
   }
 
-  type ChatHistory = {
+  type ChatHistoryAdminVO = {
     id?: number
-    message?: string
-    reasoningContent?: string
+    messagePreview?: string
     messageType?: string
     appId?: number
+    appName?: string
     userId?: number
+    userName?: string
     createTime?: string
-    updateTime?: string
-    isDelete?: number
   }
 
   type ChatHistoryQueryRequest = {
@@ -241,6 +266,18 @@ declare namespace API {
     appId?: number
     userId?: number
     lastCreateTime?: string
+    startTime?: string
+    endTime?: string
+  }
+
+  type ChatHistoryVO = {
+    id?: number
+    message?: string
+    reasoningContent?: string
+    messageType?: string
+    appId?: number
+    userId?: number
+    createTime?: string
   }
 
   type ChatTurnQueryRequest = {
@@ -286,6 +323,10 @@ declare namespace API {
     appId: number
   }
 
+  type getChatHistoryByIdParams = {
+    id: number
+  }
+
   type getEventByIdParams = {
     id: number
   }
@@ -305,6 +346,11 @@ declare namespace API {
     lastCreateTime?: string
   }
 
+  type listMyTurnsParams = {
+    pageSize?: number
+    lastCreateTime?: string
+  }
+
   type LoginUserVO = {
     id?: number
     userAccount?: string
@@ -314,6 +360,14 @@ declare namespace API {
     userRole?: string
     createTime?: string
     updateTime?: string
+  }
+
+  type MyTurnVO = {
+    id?: number
+    appId?: number
+    appName?: string
+    messagePreview?: string
+    createTime?: string
   }
 
   type PageAppVO = {
@@ -334,8 +388,17 @@ declare namespace API {
     optimizeCountQuery?: boolean
   }
 
-  type PageChatHistory = {
-    records?: ChatHistory[]
+  type PageChatHistoryAdminVO = {
+    records?: ChatHistoryAdminVO[]
+    pageNumber?: number
+    pageSize?: number
+    totalPage?: number
+    totalRow?: number
+    optimizeCountQuery?: boolean
+  }
+
+  type PageChatHistoryVO = {
+    records?: ChatHistoryVO[]
     pageNumber?: number
     pageSize?: number
     totalPage?: number
@@ -345,6 +408,15 @@ declare namespace API {
 
   type PageChatTurnSummaryVO = {
     records?: ChatTurnSummaryVO[]
+    pageNumber?: number
+    pageSize?: number
+    totalPage?: number
+    totalRow?: number
+    optimizeCountQuery?: boolean
+  }
+
+  type PageMyTurnVO = {
+    records?: MyTurnVO[]
     pageNumber?: number
     pageSize?: number
     totalPage?: number
@@ -390,6 +462,8 @@ declare namespace API {
     userAccount?: string
     userProfile?: string
     userRole?: string
+    startTime?: string
+    endTime?: string
   }
 
   type UserRegisterRequest = {
@@ -420,5 +494,9 @@ declare namespace API {
     userProfile?: string
     userRole?: string
     createTime?: string
+    updateTime?: string
+    appCount?: number
+    turnCount?: number
+    lastActiveTime?: string
   }
 }

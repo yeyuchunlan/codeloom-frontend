@@ -100,7 +100,6 @@ export const antdTheme = {
       headerColor: ink,
       headerSplitColor: '#d8d5cc',
       borderColor: '#e1ded6',
-      rowHoverBg: '#f6f4ee',
       footerBg: '#f8f7f2',
       cellPaddingBlock: 16,
       cellPaddingInline: 18,

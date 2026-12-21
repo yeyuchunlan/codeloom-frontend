@@ -29,6 +29,12 @@ const router = createRouter({
       meta: { auth: true },
     },
     {
+      path: '/my/apps',
+      name: '我的应用',
+      component: () => import('@/pages/user/MyAppsPage.vue'),
+      meta: { auth: true },
+    },
+    {
       path: '/admin/userManage',
       name: '用户管理',
       component: () => import('@/pages/admin/UserManagePage.vue'),

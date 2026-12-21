@@ -5,8 +5,19 @@ import { Modal, message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import { Plus, Search } from 'lucide-vue-next'
 import { listAppVoByPageByAdmin } from '@/api/appController'
+import { listAllChatHistoryByPageForAdmin } from '@/api/chatHistoryController'
 import { addUser, deleteUser, listUserVoByPage, updateUser } from '@/api/userController.ts'
-import { readQueryInt, readQueryString } from '@/utils/query'
+import { formatCodeGenType } from '@/utils/codeGenTypes'
+import { DATE_RANGE_PRESETS } from '@/utils/time'
+import { shortId } from '@/utils/id'
+import {
+  readQueryId,
+  readQueryInt,
+  readQueryPageSize,
+  readQueryString,
+} from '@/utils/query'
+import { stripActionMarker } from '@/utils/chatActionMarker'
+import SketchAvatar from '@/components/ui/SketchAvatar.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
@@ -16,37 +27,36 @@ import SketchTextarea from '@/components/ui/SketchTextarea.vue'
 
 const columns = [
   {
-    title: 'ID',
-    dataIndex: 'id',
+    title: '用户',
+    dataIndex: 'user',
+    key: 'user',
+    width: 280,
   },
   {
-    title: '账号',
-    dataIndex: 'userAccount',
-  },
-  {
-    title: '用户名',
-    dataIndex: 'userName',
-  },
-  {
-    title: '头像',
-    dataIndex: 'userAvatar',
-  },
-  {
-    title: '简介',
-    dataIndex: 'userProfile',
-  },
-  {
-    title: '用户角色',
+    title: '角色',
     dataIndex: 'userRole',
+    width: 100,
   },
   {
-    title: '创建时间',
-    dataIndex: 'createTime',
+    title: '应用数',
+    dataIndex: 'appCount',
+    width: 90,
+  },
+  {
+    title: '轮次数',
+    dataIndex: 'turnCount',
+    width: 90,
+  },
+  {
+    title: '最近活跃',
+    dataIndex: 'lastActiveTime',
+    width: 170,
   },
   {
     title: '操作',
     key: 'action',
-    width: 150,
+    width: 210,
+    fixed: 'right',
   },
 ]
 
@@ -62,12 +72,42 @@ const data = ref<API.UserVO[]>([])
 const total = ref(0)
 const loading = ref(false)
 
-const searchParams = reactive<API.UserQueryRequest>({
+const readRouteFilters = () => ({
   pageNum: readQueryInt(route.query.pageNum, 1),
-  pageSize: readQueryInt(route.query.pageSize, 10),
+  pageSize: readQueryPageSize(route.query.pageSize, 10, 50),
   userAccount: readQueryString(route.query.userAccount) || undefined,
   userName: readQueryString(route.query.userName) || undefined,
+  userRole: readQueryString(route.query.userRole) || undefined,
+  startDate: readQueryString(route.query.startDate) || undefined,
+  endDate: readQueryString(route.query.endDate) || undefined,
 })
+
+const searchParams = reactive(readRouteFilters())
+
+const snapshotFilters = () => ({
+  pageNum: searchParams.pageNum,
+  pageSize: searchParams.pageSize,
+  userAccount: searchParams.userAccount || undefined,
+  userName: searchParams.userName || undefined,
+  userRole: searchParams.userRole || undefined,
+  startDate: searchParams.startDate || undefined,
+  endDate: searchParams.endDate || undefined,
+})
+
+let lastAppliedFilterKey = JSON.stringify(snapshotFilters())
+
+const dateRange = computed<[string, string] | null | undefined>({
+  get: () =>
+    searchParams.startDate && searchParams.endDate
+      ? ([searchParams.startDate, searchParams.endDate] as [string, string])
+      : undefined,
+  set: (value: [string, string] | null | undefined) => {
+    searchParams.startDate = value?.[0] || undefined
+    searchParams.endDate = value?.[1] || undefined
+  },
+})
+
+const drawerUserId = computed(() => readQueryId(route.query.userId))
 
 const buildRouteQuery = () => {
   const query: Record<string, string> = {}
@@ -77,10 +117,15 @@ const buildRouteQuery = () => {
   }
   if (searchParams.userAccount) query.userAccount = searchParams.userAccount
   if (searchParams.userName) query.userName = searchParams.userName
+  if (searchParams.userRole) query.userRole = searchParams.userRole
+  if (searchParams.startDate) query.startDate = searchParams.startDate
+  if (searchParams.endDate) query.endDate = searchParams.endDate
+  if (drawerUserId.value) query.userId = String(drawerUserId.value)
   return query
 }
 
 const syncRouteQuery = () => {
+  lastAppliedFilterKey = JSON.stringify(snapshotFilters())
   void router.replace({ path: route.path, query: buildRouteQuery() }).catch(() => undefined)
 }
 
@@ -88,7 +133,13 @@ const fetchData = async () => {
   loading.value = true
   try {
     const res = await listUserVoByPage({
-      ...searchParams,
+      pageNum: searchParams.pageNum,
+      pageSize: searchParams.pageSize,
+      userAccount: searchParams.userAccount || undefined,
+      userName: searchParams.userName || undefined,
+      userRole: searchParams.userRole || undefined,
+      startTime: searchParams.startDate ? `${searchParams.startDate}T00:00:00` : undefined,
+      endTime: searchParams.endDate ? `${searchParams.endDate}T23:59:59` : undefined,
     })
     if (res.data.data) {
       data.value = res.data.data.records ?? []
@@ -110,6 +161,7 @@ const pagination = computed(() => {
     pageSize: searchParams.pageSize ?? 10,
     total: total.value,
     showSizeChanger: true,
+    pageSizeOptions: ['10', '20', '50'],
     showTotal: (total: number) => `共 ${total} 条`,
   }
 })
@@ -133,23 +185,154 @@ watch(
   () => route.fullPath,
   () => {
     if (route.path !== '/admin/userManage') return
-    const pageNum = readQueryInt(route.query.pageNum, 1)
-    const pageSize = readQueryInt(route.query.pageSize, 10)
-    const userAccount = readQueryString(route.query.userAccount)
-    const userName = readQueryString(route.query.userName)
-    const same =
-      pageNum === searchParams.pageNum &&
-      pageSize === searchParams.pageSize &&
-      userAccount === (searchParams.userAccount || '') &&
-      userName === (searchParams.userName || '')
-    if (same) return
-    searchParams.pageNum = pageNum
-    searchParams.pageSize = pageSize
-    searchParams.userAccount = userAccount
-    searchParams.userName = userName
+    const next = readRouteFilters()
+    const key = JSON.stringify(next)
+    if (key === lastAppliedFilterKey) return
+    lastAppliedFilterKey = key
+    Object.assign(searchParams, next)
     fetchData()
   },
 )
+
+// ---------- 用户详情抽屉 ----------
+
+const drawerUser = ref<API.UserVO>()
+const drawerUserLoading = ref(false)
+const drawerApps = ref<API.AppVO[]>([])
+const drawerAppsLoading = ref(false)
+const drawerMessages = ref<API.ChatHistoryAdminVO[]>([])
+const drawerMessagesLoading = ref(false)
+let drawerToken = 0
+
+const updateDrawerQuery = (userId?: string) => {
+  const next: Record<string, string> = {}
+  Object.entries({ ...route.query, userId: userId || undefined }).forEach(
+    ([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        next[key] = String(value)
+      }
+    },
+  )
+  return router.replace({ path: '/admin/userManage', query: next }).catch(() => undefined)
+}
+
+const openDetail = (record: API.UserVO) => {
+  if (!record.id) return
+  void updateDrawerQuery(String(record.id))
+}
+
+const closeDrawer = () => {
+  void updateDrawerQuery(undefined)
+}
+
+const fetchDrawerApps = async (userId: string, token: number) => {
+  drawerAppsLoading.value = true
+  try {
+    const res = await listAppVoByPageByAdmin({
+      userId: userId as unknown as number,
+      pageNum: 1,
+      pageSize: 50,
+    })
+    if (token !== drawerToken) return
+    if (res.data.code === 0 && res.data.data) {
+      drawerApps.value = res.data.data.records ?? []
+    } else {
+      drawerApps.value = []
+    }
+  } catch (error) {
+    if (token !== drawerToken) return
+    console.error('加载用户应用失败：', error)
+    drawerApps.value = []
+  } finally {
+    if (token === drawerToken) drawerAppsLoading.value = false
+  }
+}
+
+const fetchDrawerMessages = async (userId: string, token: number) => {
+  drawerMessagesLoading.value = true
+  try {
+    const res = await listAllChatHistoryByPageForAdmin({
+      userId: userId as unknown as number,
+      pageNum: 1,
+      pageSize: 10,
+    })
+    if (token !== drawerToken) return
+    if (res.data.code === 0 && res.data.data) {
+      drawerMessages.value = res.data.data.records ?? []
+    } else {
+      drawerMessages.value = []
+    }
+  } catch (error) {
+    if (token !== drawerToken) return
+    console.error('加载用户最近消息失败：', error)
+    drawerMessages.value = []
+  } finally {
+    if (token === drawerToken) drawerMessagesLoading.value = false
+  }
+}
+
+const loadDrawer = async (userId: string) => {
+  const token = ++drawerToken
+  drawerUser.value = data.value.find((item) => String(item.id) === userId)
+  drawerApps.value = []
+  drawerMessages.value = []
+  drawerUserLoading.value = !drawerUser.value
+  if (!drawerUser.value) {
+    try {
+      const res = await listUserVoByPage({
+        id: userId as unknown as number,
+        pageNum: 1,
+        pageSize: 1,
+      })
+      if (token !== drawerToken) return
+      if (res.data.code === 0 && res.data.data?.records?.length) {
+        drawerUser.value = res.data.data.records[0]
+      }
+    } catch (error) {
+      if (token !== drawerToken) return
+      console.error('加载用户详情失败：', error)
+    } finally {
+      if (token === drawerToken) drawerUserLoading.value = false
+    }
+  }
+  void fetchDrawerApps(userId, token)
+  void fetchDrawerMessages(userId, token)
+}
+
+watch(
+  drawerUserId,
+  (userId) => {
+    if (userId) {
+      void loadDrawer(userId)
+      return
+    }
+    drawerToken += 1
+    drawerUser.value = undefined
+    drawerApps.value = []
+    drawerMessages.value = []
+    drawerUserLoading.value = false
+    drawerAppsLoading.value = false
+    drawerMessagesLoading.value = false
+  },
+  { immediate: true },
+)
+
+const goAppManageAll = (userId?: string | number) => {
+  if (!userId) return
+  void router.push({ path: '/admin/appManage', query: { userId: String(userId) } })
+}
+
+const goAppManageApp = (appId?: string | number) => {
+  if (!appId) return
+  void router.push({ path: '/admin/appManage', query: { id: String(appId) } })
+}
+
+const goChatManage = (userId?: string | number) => {
+  if (!userId) return
+  void router.push({ path: '/admin/chatManage', query: { userId: String(userId) } })
+}
+
+// ---------- 删除用户 ----------
 
 const confirmDelete = async (record: API.UserVO) => {
   if (!record.id) {
@@ -293,7 +476,7 @@ onMounted(() => {
         <span class="admin-page-kicker">Admin index / 01</span>
         <h1 class="admin-page-title">用户管理</h1>
         <p class="admin-page-description">
-          查看平台账号、角色与创建信息，维护异常用户记录。
+          查看平台账号、角色与创建信息，按应用数与活跃度定位用户，维护异常用户记录。
         </p>
       </div>
       <span class="admin-page-mark">Table / Users</span>
@@ -316,6 +499,34 @@ onMounted(() => {
               class="admin-filter-control"
               placeholder="输入用户名"
               aria-label="按用户名搜索"
+            />
+          </a-form-item>
+          <a-form-item label="角色">
+            <a-select
+              v-model:value="searchParams.userRole"
+              placeholder="全部角色"
+              class="admin-filter-control"
+              aria-label="按角色筛选"
+            >
+              <a-select-option value="">全部</a-select-option>
+              <a-select-option
+                v-for="option in roleOptions"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item label="注册时间">
+            <a-range-picker
+              v-model:value="dateRange"
+              value-format="YYYY-MM-DD"
+              format="YYYY-MM-DD"
+              :placeholder="['开始日期', '结束日期']"
+              :presets="DATE_RANGE_PRESETS"
+              class="date-range-picker"
+              aria-label="注册时间范围"
             />
           </a-form-item>
           <a-form-item class="admin-filter-actions">
@@ -346,29 +557,47 @@ onMounted(() => {
         :pagination="pagination"
         :loading="loading"
         row-key="id"
-        :scroll="{ x: 980 }"
+        :scroll="{ x: 940 }"
         @change="doTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'userAvatar'">
-            <a-image
-              v-if="record.userAvatar"
-              :src="record.userAvatar"
-              :width="48"
-              class="user-table-avatar"
-            />
-            <span v-else class="empty-cell">未设置</span>
+          <template v-if="column.dataIndex === 'user'">
+            <div class="user-cell">
+              <SketchAvatar
+                :src="record.userAvatar"
+                :name="record.userName || record.userAccount || '用户'"
+                size="small"
+              />
+              <div class="user-cell__text">
+                <span class="user-cell__name" :title="record.userName">
+                  {{ record.userName || '无名' }}
+                </span>
+                <span class="user-cell__sub" :title="record.userAccount">
+                  {{ record.userAccount }}
+                </span>
+              </div>
+            </div>
           </template>
           <template v-else-if="column.dataIndex === 'userRole'">
             <SketchTag :variant="record.userRole === 'admin' ? 'solid' : 'outline'">
               {{ record.userRole === 'admin' ? '管理员' : '普通用户' }}
             </SketchTag>
           </template>
-          <template v-else-if="column.dataIndex === 'createTime'">
-            {{ dayjs(record.createTime).format('YYYY-MM-DD HH:mm:ss') }}
+          <template v-else-if="column.dataIndex === 'appCount'">
+            {{ record.appCount ?? 0 }}
+          </template>
+          <template v-else-if="column.dataIndex === 'turnCount'">
+            {{ record.turnCount ?? 0 }}
+          </template>
+          <template v-else-if="column.dataIndex === 'lastActiveTime'">
+            <span v-if="record.lastActiveTime">{{ dayjs(record.lastActiveTime).format('YYYY-MM-DD HH:mm') }}</span>
+            <span v-else class="empty-cell">—</span>
           </template>
           <template v-else-if="column.key === 'action'">
             <div class="admin-table-actions">
+              <SketchButton size="small" @click="openDetail(record)">
+                详情
+              </SketchButton>
               <SketchButton size="small" @click="openEditUser(record)">
                 编辑
               </SketchButton>
@@ -382,17 +611,165 @@ onMounted(() => {
           <SketchEmptyState
             compact
             title="没有匹配的用户"
-            description="调整账号或用户名条件后再试一次。"
+            description="调整账号、角色或注册时间条件后再试一次。"
           />
         </template>
       </a-table>
 
       <div class="admin-table-note">
         <span class="admin-mobile-hint">表格较宽，建议横屏或桌面端操作。</span>
-        <span>用户数据来自现有管理接口，仅展示维护所需字段。</span>
+        <span>轮次数按对话历史用户消息统计；最近活跃取用户全部应用中最后一条消息时间。</span>
         <span>{{ total }} records</span>
       </div>
     </SketchCard>
+
+    <a-drawer
+      :open="Boolean(drawerUserId)"
+      placement="right"
+      width="min(680px, 100vw)"
+      :body-style="{ padding: '16px 20px 24px' }"
+      @close="closeDrawer"
+    >
+      <template #title>
+        <div class="drawer-title">
+          <span>用户详情</span>
+          <span v-if="drawerUser" class="drawer-title__meta">{{ drawerUser.userAccount }}</span>
+        </div>
+      </template>
+
+      <div v-if="drawerUserLoading" class="drawer-loading">加载详情中…</div>
+      <SketchEmptyState
+        v-else-if="!drawerUser"
+        compact
+        title="未找到用户"
+        description="该用户可能已被删除，请刷新列表后重试。"
+      />
+      <template v-else>
+        <section class="drawer-section">
+          <header class="drawer-section__head">
+            <div class="drawer-profile">
+              <SketchAvatar
+                :src="drawerUser.userAvatar"
+                :name="drawerUser.userName || '用户'"
+                size="large"
+              />
+              <div>
+                <div class="drawer-profile__name">{{ drawerUser.userName || '无名' }}</div>
+                <SketchTag :variant="drawerUser.userRole === 'admin' ? 'solid' : 'outline'" size="small">
+                  {{ drawerUser.userRole === 'admin' ? '管理员' : '普通用户' }}
+                </SketchTag>
+              </div>
+            </div>
+          </header>
+          <dl class="drawer-meta">
+            <div>
+              <dt>用户 ID</dt>
+              <dd><code>{{ drawerUser.id }}</code></dd>
+            </div>
+            <div>
+              <dt>账号</dt>
+              <dd>{{ drawerUser.userAccount }}</dd>
+            </div>
+            <div>
+              <dt>注册时间</dt>
+              <dd>{{ dayjs(drawerUser.createTime).format('YYYY-MM-DD HH:mm:ss') }}</dd>
+            </div>
+            <div>
+              <dt>更新时间</dt>
+              <dd>{{ drawerUser.updateTime ? dayjs(drawerUser.updateTime).format('YYYY-MM-DD HH:mm:ss') : '—' }}</dd>
+            </div>
+            <div class="drawer-meta__full">
+              <dt>简介</dt>
+              <dd>{{ drawerUser.userProfile || '—' }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="drawer-section">
+          <header class="drawer-section__head">
+            <h3>聚合统计</h3>
+          </header>
+          <div class="drawer-stats">
+            <div class="drawer-stat">
+              <span>应用数</span>
+              <strong>{{ drawerUser.appCount ?? 0 }}</strong>
+            </div>
+            <div class="drawer-stat">
+              <span>轮次数</span>
+              <strong>{{ drawerUser.turnCount ?? 0 }}</strong>
+            </div>
+            <div class="drawer-stat">
+              <span>最近活跃</span>
+              <strong class="drawer-stat__time">
+                {{ drawerUser.lastActiveTime ? dayjs(drawerUser.lastActiveTime).format('YYYY-MM-DD HH:mm') : '—' }}
+              </strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="drawer-section">
+          <header class="drawer-section__head">
+            <h3>名下应用</h3>
+            <SketchButton size="small" @click="goAppManageAll(drawerUser.id)">
+              查看全部
+            </SketchButton>
+          </header>
+          <div v-if="drawerAppsLoading" class="drawer-state">加载中…</div>
+          <div v-else-if="drawerApps.length === 0" class="drawer-state">该用户暂无应用</div>
+          <div v-else class="drawer-list">
+            <button
+              v-for="app in drawerApps"
+              :key="app.id"
+              type="button"
+              class="drawer-item"
+              @click="goAppManageApp(app.id)"
+            >
+              <div class="drawer-item__main">
+                <span class="drawer-item__title">{{ app.appName || '未命名应用' }}</span>
+                <SketchTag variant="muted" size="small">
+                  {{ formatCodeGenType(app.codeGenType) }}
+                </SketchTag>
+              </div>
+              <div class="drawer-item__meta">
+                <span>{{ app.turnCount ?? 0 }} 轮</span>
+                <code :title="String(app.id)">{{ shortId(app.id) }}</code>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <section class="drawer-section">
+          <header class="drawer-section__head">
+            <h3>最近消息</h3>
+            <SketchButton size="small" @click="goChatManage(drawerUser.id)">
+              查看全部
+            </SketchButton>
+          </header>
+          <div v-if="drawerMessagesLoading" class="drawer-state">加载中…</div>
+          <div v-else-if="drawerMessages.length === 0" class="drawer-state">该用户暂无消息</div>
+          <div v-else class="drawer-list">
+            <button
+              v-for="msg in drawerMessages"
+              :key="msg.id"
+              type="button"
+              class="drawer-item drawer-item--message"
+              @click="goChatManage(drawerUser.id)"
+            >
+              <p class="drawer-message__preview">
+                {{ stripActionMarker(msg.messagePreview || '') }}
+              </p>
+              <div class="drawer-item__meta">
+                <SketchTag :variant="msg.messageType === 'user' ? 'outline' : 'dashed'" size="small">
+                  {{ msg.messageType === 'user' ? '用户消息' : 'AI消息' }}
+                </SketchTag>
+                <span>{{ msg.appName || '未命名应用' }}</span>
+                <code>{{ dayjs(msg.createTime).format('MM-DD HH:mm') }}</code>
+              </div>
+            </button>
+          </div>
+        </section>
+      </template>
+    </a-drawer>
 
     <a-modal
       v-model:open="userModalOpen"
@@ -458,6 +835,38 @@ onMounted(() => {
   font-size: 12px;
 }
 
+.user-cell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-cell__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.user-cell__name,
+.user-cell__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-cell__name {
+  color: var(--cl-ink);
+  font-weight: 600;
+}
+
+.user-cell__sub {
+  color: var(--cl-muted-strong);
+  font-family: var(--cl-font-mono);
+  font-size: 11px;
+}
+
 #userManagePage :deep(.user-toolbar) {
   display: flex;
   flex-wrap: wrap;
@@ -471,9 +880,8 @@ onMounted(() => {
   flex: 1;
 }
 
-:deep(.user-table-avatar img) {
-  border-radius: var(--cl-radius-sm);
-  object-fit: cover;
+.date-range-picker {
+  width: 260px !important;
 }
 
 .user-modal-form {
@@ -502,5 +910,216 @@ onMounted(() => {
   color: var(--cl-muted-strong);
   font-size: 11px;
   line-height: 1.6;
+}
+
+.drawer-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.drawer-title__meta {
+  color: var(--cl-muted-strong);
+  font-family: var(--cl-font-mono);
+  font-size: 11px;
+}
+
+.drawer-loading,
+.drawer-state {
+  padding: 14px 2px;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+}
+
+.drawer-section {
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed var(--cl-border);
+}
+
+.drawer-section:last-child {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.drawer-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.drawer-section__head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.drawer-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawer-profile__name {
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.drawer-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 18px;
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+
+.drawer-meta > div {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+}
+
+.drawer-meta__full {
+  grid-column: 1 / -1;
+}
+
+.drawer-meta dt {
+  flex: none;
+  color: var(--cl-muted-strong);
+}
+
+.drawer-meta dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.drawer-meta code {
+  font-family: var(--cl-font-mono);
+  font-size: 11px;
+}
+
+.drawer-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.drawer-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-surface);
+}
+
+.drawer-stat span {
+  color: var(--cl-muted-strong);
+  font-size: 11px;
+}
+
+.drawer-stat strong {
+  font-family: var(--cl-font-mono);
+  font-size: 18px;
+}
+
+.drawer-stat .drawer-stat__time {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drawer-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--cl-duration) var(--cl-ease),
+    background-color var(--cl-duration) var(--cl-ease);
+}
+
+.drawer-item:hover {
+  border-color: var(--cl-ink);
+  background: var(--cl-subtle);
+}
+
+.drawer-item__main {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawer-item__title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-item__meta {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
+}
+
+.drawer-item__meta code {
+  font-family: var(--cl-font-mono);
+  font-size: 10px;
+}
+
+.drawer-item--message {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.drawer-message__preview {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 820px) {
+  .date-range-picker {
+    width: 100% !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .drawer-meta,
+  .drawer-stats {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

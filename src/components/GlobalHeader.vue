@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, h, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { type MenuProps } from 'ant-design-vue'
 import { Activity, LayoutDashboard, Menu, MessageSquare, PanelsTopLeft, Users } from 'lucide-vue-next'
 import { useLoginUserStore } from '@/stores/loginUser.ts'
 import BrandLogo from '@/components/BrandLogo.vue'
@@ -10,74 +9,66 @@ import UserMenu from '@/components/UserMenu.vue'
 const loginUserStore = useLoginUserStore()
 const router = useRouter()
 const route = useRoute()
-const selectedKeys = ref<string[]>(['/'])
 const menuOpen = ref(false)
 
 watch(
   () => route.path,
-  (path) => {
-    selectedKeys.value = [path]
+  () => {
     menuOpen.value = false
   },
-  { immediate: true },
 )
 
 const originItems = [
   {
     key: '/',
-    icon: () => h(LayoutDashboard),
+    icon: LayoutDashboard,
     label: '工作台',
     title: '工作台',
   },
   {
     key: '/admin/userManage',
-    icon: () => h(Users),
+    icon: Users,
     label: '用户管理',
     title: '用户管理',
   },
   {
     key: '/admin/appManage',
-    icon: () => h(PanelsTopLeft),
+    icon: PanelsTopLeft,
     label: '应用管理',
     title: '应用管理',
   },
   {
     key: '/admin/chatManage',
-    icon: () => h(MessageSquare),
+    icon: MessageSquare,
     label: '对话管理',
     title: '对话管理',
   },
   {
     key: '/admin/eventManage',
-    icon: () => h(Activity),
+    icon: Activity,
     label: '生成事件',
     title: '生成事件',
   },
 ]
 
-const filterMenus = (menus = [] as MenuProps['items']) => {
-  return menus?.filter((menu) => {
-    const menuKey = menu?.key as string
-    if (menuKey?.startsWith('/admin')) {
+const navItems = computed(() =>
+  originItems.filter((item) => {
+    if (item.key.startsWith('/admin')) {
       const loginUser = loginUserStore.loginUser
       return Boolean(loginUser?.id && loginUser.userRole === 'admin')
     }
     return true
-  })
-}
+  }),
+)
 
-const menuItems = computed<MenuProps['items']>(() => filterMenus(originItems))
+const isActive = (key: string) =>
+  route.path === key || (key !== '/' && route.path.startsWith(`${key}/`))
 
-const handleMenuClick: MenuProps['onClick'] = (event) => {
-  const key = event.key as string
-  if (key.startsWith('/')) {
-    router.push(key)
-  }
-}
-
-const onDrawerMenuClick: MenuProps['onClick'] = (event) => {
+const goTo = (key: string) => {
   menuOpen.value = false
-  handleMenuClick(event)
+  if (route.path !== key) {
+    void router.push(key)
+  }
 }
 
 const goToLogin = () => {
@@ -103,13 +94,21 @@ const goToLogin = () => {
       </RouterLink>
 
       <nav class="site-nav" aria-label="主导航">
-        <a-menu
-          v-model:selectedKeys="selectedKeys"
-          mode="horizontal"
-          :items="menuItems"
-          class="site-menu"
-          @click="handleMenuClick"
-        />
+        <div class="site-nav__list">
+          <button
+            v-for="item in navItems"
+            :key="item.key"
+            type="button"
+            class="site-nav__item"
+            :class="{ 'site-nav__item--active': isActive(item.key) }"
+            :aria-current="isActive(item.key) ? 'page' : undefined"
+            :title="item.title"
+            @click="goTo(item.key)"
+          >
+            <component :is="item.icon" class="site-nav__icon" aria-hidden="true" />
+            <span>{{ item.label }}</span>
+          </button>
+        </div>
       </nav>
 
       <div class="site-actions">
@@ -124,13 +123,20 @@ const goToLogin = () => {
       :width="260"
       title="导航"
     >
-      <a-menu
-        v-model:selectedKeys="selectedKeys"
-        mode="inline"
-        :items="menuItems"
-        class="site-drawer-menu"
-        @click="onDrawerMenuClick"
-      />
+      <nav class="drawer-nav" aria-label="移动端导航">
+        <button
+          v-for="item in navItems"
+          :key="item.key"
+          type="button"
+          class="drawer-nav__item"
+          :class="{ 'drawer-nav__item--active': isActive(item.key) }"
+          :aria-current="isActive(item.key) ? 'page' : undefined"
+          @click="goTo(item.key)"
+        >
+          <component :is="item.icon" class="drawer-nav__icon" aria-hidden="true" />
+          <span>{{ item.label }}</span>
+        </button>
+      </nav>
     </a-drawer>
   </header>
 </template>
@@ -148,7 +154,7 @@ const goToLogin = () => {
   display: flex;
   min-height: var(--cl-header-height);
   align-items: center;
-  gap: 24px;
+  gap: 20px;
 }
 
 .site-brand {
@@ -160,31 +166,56 @@ const goToLogin = () => {
 .site-nav {
   min-width: 0;
   flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.site-menu {
-  min-width: 0;
-  justify-content: center;
-  border-bottom: 0 !important;
-  background: transparent;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.site-menu :deep(.ant-menu-item) {
-  height: var(--cl-header-height);
-  padding-inline: 12px;
-  line-height: var(--cl-header-height);
-}
-
-.site-menu :deep(.ant-menu-item::after) {
+.site-nav::-webkit-scrollbar {
   display: none;
 }
 
-.site-menu :deep(.ant-menu-item .anticon),
-.site-menu :deep(.ant-menu-item svg) {
+.site-nav__list {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.site-nav__item {
+  display: inline-flex;
+  min-height: 38px;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--cl-radius-sm);
+  background: transparent;
+  color: var(--cl-muted-strong);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: none;
+}
+
+.site-nav__item:hover {
+  background: var(--cl-subtle);
+  color: var(--cl-ink);
+}
+
+.site-nav__item--active,
+.site-nav__item--active:hover {
+  border-color: var(--cl-ink);
+  background: var(--cl-ink);
+  color: var(--cl-surface);
+}
+
+.site-nav__icon {
   width: 15px;
   height: 15px;
+  flex: none;
   stroke-width: 1.7;
 }
 
@@ -229,21 +260,10 @@ const goToLogin = () => {
     order: 3;
     width: 100%;
     flex: 1 1 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
-  .site-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .site-menu {
-    justify-content: flex-start;
-  }
-
-  .site-menu :deep(.ant-menu-item) {
-    height: 44px;
-    line-height: 44px;
+  .site-nav__item {
+    min-height: 44px;
   }
 
   .site-actions {
@@ -273,16 +293,6 @@ const goToLogin = () => {
 
 .site-menu-toggle {
   display: none;
-}
-
-.site-drawer-menu {
-  border-inline-end: 0 !important;
-  background: transparent;
-}
-
-.site-drawer-menu :deep(.ant-menu-item) {
-  height: 44px;
-  line-height: 44px;
 }
 
 @media (max-width: 768px) {
@@ -323,5 +333,48 @@ const goToLogin = () => {
   .site-actions {
     margin-left: auto;
   }
+}
+
+.drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.drawer-nav__item {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--cl-radius-sm);
+  background: transparent;
+  color: var(--cl-muted-strong);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: none;
+}
+
+.drawer-nav__item:hover {
+  background: var(--cl-subtle);
+  color: var(--cl-ink);
+}
+
+.drawer-nav__item--active,
+.drawer-nav__item--active:hover {
+  border-color: var(--cl-ink);
+  background: var(--cl-ink);
+  color: var(--cl-surface);
+}
+
+.drawer-nav__icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  stroke-width: 1.7;
 }
 </style>

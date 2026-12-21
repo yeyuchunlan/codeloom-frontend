@@ -95,6 +95,17 @@
   font-size: 14px;
 }
 
+/* 管理表格行 hover：整行浅灰高亮（与 pixark 一致的 AntD 默认浅色），关闭单元格过渡避免换行卡顿 */
+.admin-table-card .ant-table .ant-table-thead > tr > th,
+.admin-table-card .ant-table .ant-table-tbody > tr > td {
+  transition: none !important;
+}
+
+.admin-table-card .ant-table .ant-table-tbody > tr.ant-table-row:hover > td,
+.admin-table-card .ant-table .ant-table-tbody > tr > td.ant-table-cell-row-hover {
+  background-color: #fafafa !important;
+}
+
 .admin-table-card .ant-form-item {
   margin-bottom: 0;
 }
@@ -127,6 +138,32 @@
 
 .ant-select-dropdown {
   border: 1px solid var(--cl-border);
+  box-shadow: var(--cl-shadow-raised);
+}
+
+.ant-picker.ant-picker {
+  border-color: var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-surface);
+}
+
+.ant-picker.ant-picker:hover {
+  border-color: var(--cl-border-strong);
+}
+
+.ant-picker.ant-picker-focused {
+  border-color: var(--cl-ink) !important;
+  box-shadow: 0 0 0 3px var(--cl-focus-ring) !important;
+}
+
+/* 范围选择器聚焦时的底部滑动下划线与 Sketch 风格不搭，改用整体边框聚焦环提示 */
+.ant-picker.ant-picker-range .ant-picker-active-bar {
+  display: none !important;
+}
+
+.ant-picker-dropdown .ant-picker-panel-container {
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-md);
   box-shadow: var(--cl-shadow-raised);
 }
 
