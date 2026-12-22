@@ -237,8 +237,12 @@ onMounted(() => {
       </div>
     </header>
 
-    <div v-if="loading" class="my-apps-grid" aria-label="正在加载我的应用">
-      <div v-for="index in 6" :key="index" class="my-app-skeleton">
+    <div
+      v-if="loading"
+      class="my-apps-grid cl-reveal"
+      aria-label="正在加载我的应用"
+    >
+      <div v-for="index in 6" :key="index" class="my-app-skeleton cl-skeleton-surface">
         <span class="my-app-skeleton__preview" />
         <span class="my-app-skeleton__line" />
         <span class="my-app-skeleton__line my-app-skeleton__line--short" />
@@ -281,7 +285,7 @@ onMounted(() => {
     </SketchEmptyState>
 
     <template v-else>
-      <div class="my-apps-grid">
+      <div class="my-apps-grid cl-reveal">
         <SketchCard v-for="app in apps" :key="app.id" flush class="my-app-card">
           <article class="my-app-card__inner">
             <div class="my-app-card__preview">
@@ -289,6 +293,8 @@ onMounted(() => {
                 v-if="app.cover"
                 :src="app.cover"
                 :alt="`${app.appName || '未命名应用'}的预览封面`"
+                loading="lazy"
+                decoding="async"
               />
               <div v-else class="my-app-card__placeholder" aria-hidden="true">
                 <PanelsTopLeft />
@@ -462,6 +468,12 @@ onMounted(() => {
   gap: 18px;
 }
 
+.my-app-card {
+  transition:
+    transform var(--cl-duration) var(--cl-ease-out),
+    border-color var(--cl-duration) var(--cl-ease);
+}
+
 .my-app-card__inner {
   display: flex;
   height: 100%;
@@ -480,6 +492,7 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--cl-duration-slow) var(--cl-ease-out);
 }
 
 .my-app-card__placeholder {
@@ -584,25 +597,8 @@ onMounted(() => {
 
 .my-app-skeleton__preview,
 .my-app-skeleton__line {
-  position: relative;
   display: block;
-  overflow: hidden;
   background: var(--cl-subtle);
-}
-
-.my-app-skeleton__preview::after,
-.my-app-skeleton__line::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--cl-hover) 50%,
-    transparent 100%
-  );
-  transform: translateX(-100%);
-  animation: my-app-skeleton 1.2s ease-in-out infinite;
 }
 
 .my-app-skeleton__preview {
@@ -621,12 +617,6 @@ onMounted(() => {
   width: 36%;
   height: 8px;
   margin-top: 10px;
-}
-
-@keyframes my-app-skeleton {
-  to {
-    transform: translateX(100%);
-  }
 }
 
 .rename-form {
@@ -687,6 +677,17 @@ onMounted(() => {
   .my-apps-search__input {
     flex: 1 1 140px;
     width: auto;
+  }
+}
+
+@media (hover: hover) {
+  .my-app-card:hover {
+    border-color: var(--cl-border-strong);
+    transform: translateY(-2px);
+  }
+
+  .my-app-card:hover .my-app-card__preview > img {
+    transform: scale(1.025);
   }
 }
 </style>

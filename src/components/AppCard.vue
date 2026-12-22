@@ -23,7 +23,13 @@ const emit = defineEmits<Emits>()
 <template>
   <article class="app-card">
     <div class="app-card__preview">
-      <img v-if="app.cover" :src="app.cover" :alt="`${app.appName || '未命名应用'}的预览封面`" />
+      <img
+        v-if="app.cover"
+        :src="app.cover"
+        :alt="`${app.appName || '未命名应用'}的预览封面`"
+        loading="lazy"
+        decoding="async"
+      />
       <div v-else class="app-card__placeholder" aria-hidden="true">
         <svg viewBox="0 0 260 170" fill="none">
           <path
@@ -144,6 +150,7 @@ const emit = defineEmits<Emits>()
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--cl-duration-slow) var(--cl-ease-out);
 }
 
 .app-card__placeholder {
@@ -271,6 +278,17 @@ const emit = defineEmits<Emits>()
   width: 14px;
   height: 14px;
   stroke-width: 1.8;
+  transition: transform var(--cl-duration-fast) var(--cl-ease-out);
+}
+
+@media (hover: hover) {
+  .app-card:hover .app-card__preview > img {
+    transform: scale(1.025);
+  }
+
+  .app-card__primary:hover svg {
+    transform: translate(1px, -1px);
+  }
 }
 
 @media (max-width: 768px) {

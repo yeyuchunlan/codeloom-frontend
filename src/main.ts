@@ -25,6 +25,7 @@ import {
 import 'ant-design-vue/dist/reset.css'
 import '@/styles/tokens.css'
 import '@/styles/base.css'
+import '@/styles/motion.css'
 import '@/styles/antd.css'
 
 import '@/access'

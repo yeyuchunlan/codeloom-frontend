@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { ChevronRight, FileText, Folder } from 'lucide-vue-next'
 import { getFileTree } from '@/api/appFileController'
+import SketchSpinner from '@/components/ui/SketchSpinner.vue'
 
 interface FileNode {
   name: string
@@ -221,7 +222,10 @@ defineExpose({ load, insertPath, removePath, expandPath, setActivePath })
 
 <template>
   <div class="file-tree">
-    <div v-if="loading" class="file-tree__hint">加载中…</div>
+    <div v-if="loading" class="file-tree__hint cl-loading-inline">
+      <SketchSpinner :size="12" label="正在加载文件" />
+      正在加载文件
+    </div>
     <div v-else-if="rows.length === 0" class="file-tree__hint">暂无文件</div>
     <ul v-else ref="listRef" class="file-tree__list cl-scroll" role="tree" aria-label="项目文件">
       <li

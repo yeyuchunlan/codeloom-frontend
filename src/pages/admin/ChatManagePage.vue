@@ -16,6 +16,7 @@ import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
 import SketchInput from '@/components/ui/SketchInput.vue'
+import SketchSpinner from '@/components/ui/SketchSpinner.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
 
 const route = useRoute()
@@ -448,7 +449,10 @@ const viewAppChat = (appId?: string | number) => {
         </div>
       </template>
 
-      <div v-if="detailLoading" class="drawer-loading">加载详情中…</div>
+      <div v-if="detailLoading" class="drawer-loading cl-loading-inline">
+        <SketchSpinner :size="13" label="正在加载消息详情" />
+        加载详情中…
+      </div>
       <SketchEmptyState
         v-else-if="!detail"
         compact

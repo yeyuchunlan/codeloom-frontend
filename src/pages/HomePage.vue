@@ -365,14 +365,14 @@ onMounted(() => {
         </span>
       </header>
 
-      <div v-if="myAppsLoading" class="app-grid" aria-label="正在加载我的应用">
-        <div v-for="index in 3" :key="index" class="project-skeleton">
+      <div v-if="myAppsLoading" class="app-grid cl-reveal" aria-label="正在加载我的应用">
+        <div v-for="index in 3" :key="index" class="project-skeleton cl-skeleton-surface">
           <span class="project-skeleton__preview" />
           <span class="project-skeleton__line" />
           <span class="project-skeleton__line project-skeleton__line--short" />
         </div>
       </div>
-      <div v-else-if="!myAppsError && myApps.length" class="app-grid">
+      <div v-else-if="!myAppsError && myApps.length" class="app-grid cl-reveal">
         <AppCard
           v-for="app in myApps"
           :key="app.id"
@@ -438,14 +438,18 @@ onMounted(() => {
           <span class="section-count">真实生成 / 可预览</span>
         </header>
 
-        <div v-if="featuredLoading" class="app-grid" aria-label="正在加载精选案例">
-          <div v-for="index in 3" :key="index" class="project-skeleton">
+        <div
+          v-if="featuredLoading"
+          class="app-grid cl-reveal"
+          aria-label="正在加载精选案例"
+        >
+          <div v-for="index in 3" :key="index" class="project-skeleton cl-skeleton-surface">
             <span class="project-skeleton__preview" />
             <span class="project-skeleton__line" />
             <span class="project-skeleton__line project-skeleton__line--short" />
           </div>
         </div>
-        <div v-else-if="!featuredError && featuredApps.length" class="app-grid">
+        <div v-else-if="!featuredError && featuredApps.length" class="app-grid cl-reveal">
           <AppCard
             v-for="app in featuredApps"
             :key="app.id"
@@ -745,13 +749,18 @@ onMounted(() => {
   transition:
     border-color var(--cl-duration-fast) var(--cl-ease),
     background-color var(--cl-duration-fast) var(--cl-ease),
-    color var(--cl-duration-fast) var(--cl-ease);
+    color var(--cl-duration-fast) var(--cl-ease),
+    transform var(--cl-duration-fast) var(--cl-ease);
 }
 
 .quick-chip:hover {
   border-color: var(--cl-ink);
   background: var(--cl-surface);
   color: var(--cl-ink);
+}
+
+.quick-chip:active {
+  transform: translateY(1px);
 }
 
 .quick-chip svg {
@@ -862,13 +871,6 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
-  animation: grid-enter var(--cl-duration-fast) var(--cl-ease);
-}
-
-@keyframes grid-enter {
-  from {
-    opacity: 0;
-  }
 }
 
 .project-skeleton {
@@ -881,25 +883,8 @@ onMounted(() => {
 
 .project-skeleton__preview,
 .project-skeleton__line {
-  position: relative;
   display: block;
-  overflow: hidden;
   background: var(--cl-subtle);
-}
-
-.project-skeleton__preview::after,
-.project-skeleton__line::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--cl-hover) 50%,
-    transparent 100%
-  );
-  transform: translateX(-100%);
-  animation: home-skeleton 1.2s ease-in-out infinite;
 }
 
 .project-skeleton__preview {
@@ -918,12 +903,6 @@ onMounted(() => {
   width: 38%;
   height: 8px;
   margin-top: 10px;
-}
-
-@keyframes home-skeleton {
-  to {
-    transform: translateX(100%);
-  }
 }
 
 .pagination-wrap {

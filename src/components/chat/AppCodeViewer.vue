@@ -3,6 +3,7 @@ import { onUnmounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { FileText } from 'lucide-vue-next'
 import { getFileContent } from '@/api/appFileController'
+import SketchSpinner from '@/components/ui/SketchSpinner.vue'
 
 const props = defineProps<{
   appId: string | number
@@ -287,6 +288,7 @@ defineExpose({
     <template v-else>
       <div class="code-viewer__head">
         <span class="code-viewer__path">{{ currentPath }}</span>
+        <SketchSpinner v-if="loading" :size="12" label="正在读取文件" />
       </div>
       <pre
         class="code-viewer__body cl-scroll"

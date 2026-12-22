@@ -58,6 +58,13 @@
             class="messages-container cl-scroll"
             aria-label="对话消息列表"
           >
+            <div
+              v-if="!historyLoaded && loadingHistory"
+              class="chat-history-loading cl-loading-inline"
+            >
+              <SketchSpinner :size="14" label="正在加载对话历史" />
+              正在加载对话历史…
+            </div>
             <div v-if="hasMoreHistory" class="load-more-container">
               <SketchButton
                 variant="link"
@@ -307,6 +314,7 @@ import type {
 } from '@/components/chat/chatTypes'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
+import SketchSpinner from '@/components/ui/SketchSpinner.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
 import { getStaticPreviewUrl } from '@/config/env'
 import { VisualEditor, type ElementInfo } from '@/utils/visualEditor'
@@ -1812,6 +1820,15 @@ onUnmounted(() => {
   min-height: 100%;
   align-items: center;
   justify-content: center;
+}
+
+.chat-history-loading {
+  display: flex;
+  min-height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
 }
 
 .inspector-section {

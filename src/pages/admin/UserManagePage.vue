@@ -21,6 +21,7 @@ import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
 import SketchInput from '@/components/ui/SketchInput.vue'
+import SketchSpinner from '@/components/ui/SketchSpinner.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
 import SketchTextarea from '@/components/ui/SketchTextarea.vue'
 
@@ -636,7 +637,10 @@ onMounted(() => {
         </div>
       </template>
 
-      <div v-if="drawerUserLoading" class="drawer-loading">加载详情中…</div>
+      <div v-if="drawerUserLoading" class="drawer-loading cl-loading-inline">
+        <SketchSpinner :size="13" label="正在加载用户详情" />
+        加载详情中…
+      </div>
       <SketchEmptyState
         v-else-if="!drawerUser"
         compact

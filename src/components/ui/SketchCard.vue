@@ -25,10 +25,19 @@ withDefaults(
         <slot name="extra" />
       </div>
     </header>
-    <div v-if="loading" class="sketch-card__skeleton" aria-label="内容加载中" role="status">
+    <div
+      v-if="loading"
+      class="sketch-card__skeleton cl-skeleton-surface"
+      aria-label="内容加载中"
+      role="status"
+    >
       <span v-for="line in 3" :key="line" :style="{ width: `${94 - line * 13}%` }" />
     </div>
-    <div v-else class="sketch-card__body" :class="{ 'sketch-card__body--flush': flush }">
+    <div
+      v-else
+      class="sketch-card__body cl-reveal"
+      :class="{ 'sketch-card__body--flush': flush }"
+    >
       <slot />
     </div>
   </section>
@@ -85,32 +94,10 @@ withDefaults(
 }
 
 .sketch-card__skeleton span {
-  position: relative;
   display: block;
-  overflow: hidden;
   height: 12px;
   border-radius: var(--cl-radius-pill);
   background: var(--cl-subtle);
-}
-
-.sketch-card__skeleton span::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--cl-hover) 50%,
-    transparent 100%
-  );
-  transform: translateX(-100%);
-  animation: sketch-skeleton 1.2s ease-in-out infinite;
-}
-
-@keyframes sketch-skeleton {
-  to {
-    transform: translateX(100%);
-  }
 }
 
 @media (max-width: 768px) {

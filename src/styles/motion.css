@@ -1,0 +1,53 @@
+.cl-reveal {
+  animation: cl-reveal-in 260ms var(--cl-ease-out) both;
+}
+
+.cl-skeleton-surface {
+  position: relative;
+  overflow: hidden;
+}
+
+.cl-skeleton-surface::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: '';
+  background: linear-gradient(
+    100deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.72) 48%,
+    transparent 72%
+  );
+  pointer-events: none;
+  transform: translateX(-100%);
+  animation: cl-skeleton-sweep 1.25s var(--cl-ease-out) infinite;
+}
+
+.cl-loading-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@keyframes cl-reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes cl-skeleton-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-skeleton-surface::after {
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--cl-border-strong);
+    animation: none;
+    transform: none;
+  }
+}

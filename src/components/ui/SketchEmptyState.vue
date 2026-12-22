@@ -14,7 +14,7 @@ withDefaults(
 </script>
 
 <template>
-  <div class="sketch-empty" :class="{ 'sketch-empty--compact': compact }">
+  <div class="sketch-empty cl-reveal" :class="{ 'sketch-empty--compact': compact }">
     <div class="sketch-empty__art" aria-hidden="true">
       <slot name="illustration">
         <svg viewBox="0 0 180 128" fill="none">

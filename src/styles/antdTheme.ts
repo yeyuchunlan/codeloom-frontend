@@ -45,9 +45,11 @@ export const antdTheme = {
     boxShadow: '0 8px 28px rgba(34, 34, 34, 0.10)',
     boxShadowSecondary: '0 12px 40px rgba(34, 34, 34, 0.12)',
     boxShadowTertiary: '0 2px 8px rgba(34, 34, 34, 0.06)',
-    motionDurationFast: '0.14s',
-    motionDurationMid: '0.18s',
-    motionDurationSlow: '0.24s',
+    motionDurationFast: '0.12s',
+    motionDurationMid: '0.2s',
+    motionDurationSlow: '0.28s',
+    motionEaseOut: 'cubic-bezier(0.16, 1, 0.3, 1)',
+    motionEaseInOut: 'cubic-bezier(0.65, 0, 0.35, 1)',
   },
   components: {
     Button: {

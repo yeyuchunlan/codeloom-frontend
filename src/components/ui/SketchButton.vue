@@ -95,12 +95,16 @@ const handleClick = (event: MouseEvent) => {
 }
 
 .sketch-button:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.985);
 }
 
 .sketch-button:disabled {
   color: var(--cl-disabled);
   cursor: not-allowed;
+}
+
+.sketch-button.sketch-button--loading {
+  cursor: progress;
 }
 
 .sketch-button--primary {

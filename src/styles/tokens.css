@@ -67,7 +67,9 @@
   --cl-safe-bottom: env(safe-area-inset-bottom, 0px);
   --cl-sidebar-width: 224px;
   --cl-container: 1240px;
-  --cl-duration-fast: 140ms;
-  --cl-duration: 180ms;
+  --cl-duration-fast: 120ms;
+  --cl-duration: 200ms;
+  --cl-duration-slow: 320ms;
   --cl-ease: cubic-bezier(0.2, 0, 0.2, 1);
+  --cl-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
