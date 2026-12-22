@@ -263,7 +263,7 @@ defineExpose({ load, insertPath, removePath, expandPath, setActivePath })
   min-height: 0;
   flex-direction: column;
   border-right: 1px dashed var(--cl-border);
-  background: #fbfaf7;
+  background: var(--cl-surface-muted);
 }
 
 .file-tree__hint {
@@ -313,7 +313,7 @@ defineExpose({ load, insertPath, removePath, expandPath, setActivePath })
   width: 12px;
   height: 12px;
   flex: none;
-  transition: transform var(--cl-duration) var(--cl-ease);
+  transition: transform var(--cl-duration-fast) var(--cl-ease);
 }
 
 .file-tree__chevron--open {

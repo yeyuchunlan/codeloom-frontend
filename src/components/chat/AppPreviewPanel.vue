@@ -300,13 +300,24 @@ defineExpose({
       </div>
 
       <div v-show="activeTab === 'code' && canViewCode" class="code-pane">
-        <AppFileTree
-          v-show="!treeCollapsed"
-          ref="treeRef"
-          class="code-pane__tree"
-          :app-id="appId"
-          @open="onTreeOpen"
-        />
+        <Transition name="tree-fade">
+          <button
+            v-if="!treeCollapsed"
+            type="button"
+            class="code-tree-scrim"
+            aria-label="关闭文件树"
+            @click="toggleTree"
+          ></button>
+        </Transition>
+        <Transition name="tree-slide">
+          <AppFileTree
+            v-show="!treeCollapsed"
+            ref="treeRef"
+            class="code-pane__tree"
+            :app-id="appId"
+            @open="onTreeOpen"
+          />
+        </Transition>
         <AppCodeViewer ref="viewerRef" :app-id="appId" />
       </div>
     </div>
@@ -326,7 +337,7 @@ defineExpose({
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  background: #f3f1eb;
+  background: var(--cl-surface-sunken);
 }
 
 .pane-heading {
@@ -355,9 +366,9 @@ defineExpose({
 .pane-index {
   display: block;
   margin-bottom: 1px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -394,7 +405,7 @@ defineExpose({
   background: var(--cl-surface);
   color: var(--cl-ink);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(31, 41, 55, 0.08);
+  box-shadow: var(--cl-shadow-soft);
 }
 
 .preview-content {
@@ -404,17 +415,6 @@ defineExpose({
   flex: 1;
   padding: 12px;
   overflow: hidden;
-}
-
-.preview-pane,
-.code-pane {
-  animation: pane-fade 120ms var(--cl-ease);
-}
-
-@keyframes pane-fade {
-  from {
-    opacity: 0;
-  }
 }
 
 .preview-pane {
@@ -435,7 +435,7 @@ defineExpose({
   padding: 24px;
   border: 1px dashed var(--cl-border-strong);
   border-radius: var(--cl-radius-sm);
-  background: #fbfaf7;
+  background: var(--cl-surface-muted);
   text-align: center;
 }
 
@@ -489,7 +489,7 @@ defineExpose({
   padding: 4px 10px;
   border: 1px dashed var(--cl-border-strong);
   border-radius: var(--cl-radius-pill);
-  background: rgba(251, 250, 247, 0.94);
+  background: var(--cl-surface-muted);
   color: var(--cl-muted-strong);
   font-size: 12px;
   pointer-events: none;
@@ -515,7 +515,7 @@ defineExpose({
   padding: 6px 10px;
   border: 1px dashed var(--cl-border-strong);
   border-radius: var(--cl-radius-xs);
-  background: rgba(251, 250, 247, 0.94);
+  background: var(--cl-surface-muted);
   color: var(--cl-muted-strong);
   font-size: 12px;
 }
@@ -528,7 +528,7 @@ defineExpose({
   overflow: hidden;
   border: 1px solid var(--cl-border);
   border-radius: var(--cl-radius-sm);
-  background: #fbfaf7;
+  background: var(--cl-surface-muted);
 }
 
 .code-pane__tree {
@@ -546,11 +546,15 @@ defineExpose({
   padding: 6px 14px;
   border-top: 1px solid var(--cl-border);
   background: var(--cl-surface);
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.code-tree-scrim {
+  display: none;
 }
 
 @media (max-width: 900px) {
@@ -560,13 +564,11 @@ defineExpose({
   }
 }
 
-@media (max-width: 680px) {
-  .pane-heading {
-    padding-inline: 14px;
-  }
-
-  .preview-content {
-    padding: 9px;
+@media (max-width: 768px) {
+  .preview-section {
+    height: auto;
+    min-height: 0;
+    flex: 1;
   }
 
   .preview-actions {
@@ -575,23 +577,6 @@ defineExpose({
 
   .preview-actions :deep(.sketch-button__label) {
     display: none;
-  }
-
-  .preview-section {
-    height: 68dvh;
-    min-height: 430px;
-  }
-
-  .code-pane__tree {
-    width: 160px;
-  }
-}
-
-@media (max-width: 768px) {
-  .preview-section {
-    height: auto;
-    min-height: 0;
-    flex: 1;
   }
 
   .pane-heading {
@@ -621,6 +606,27 @@ defineExpose({
     position: relative;
   }
 
+  .code-tree-scrim {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: block;
+    padding: 0;
+    border: 0;
+    background: rgba(34, 34, 34, 0.28);
+    cursor: pointer;
+  }
+
+  .code-tree-scrim-enter-active,
+  .code-tree-scrim-leave-active {
+    transition: opacity var(--cl-duration) var(--cl-ease);
+  }
+
+  .code-tree-scrim-enter-from,
+  .code-tree-scrim-leave-to {
+    opacity: 0;
+  }
+
   .code-pane__tree {
     position: absolute;
     z-index: 3;
@@ -628,8 +634,21 @@ defineExpose({
     bottom: 0;
     left: 0;
     width: min(78%, 280px);
-    background: #fbfaf7;
-    box-shadow: 14px 0 30px rgba(34, 34, 34, 0.12);
+    background: var(--cl-surface-muted);
+    box-shadow: var(--cl-shadow-raised);
+  }
+
+  .tree-slide-enter-active,
+  .tree-slide-leave-active {
+    transition:
+      transform var(--cl-duration) var(--cl-ease),
+      opacity var(--cl-duration) var(--cl-ease);
+  }
+
+  .tree-slide-enter-from,
+  .tree-slide-leave-to {
+    transform: translateX(-16px);
+    opacity: 0;
   }
 }
 </style>

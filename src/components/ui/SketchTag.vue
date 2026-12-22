@@ -56,7 +56,7 @@ withDefaults(
 .sketch-tag--small {
   min-height: 20px;
   padding: 1px 6px;
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .sketch-tag__icon {

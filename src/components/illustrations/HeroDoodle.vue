@@ -1,6 +1,35 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+
+const rootEl = ref<HTMLElement>()
+const paused = ref(false)
+let observer: IntersectionObserver | null = null
+
+onMounted(() => {
+  if (!rootEl.value || typeof IntersectionObserver === 'undefined') return
+  observer = new IntersectionObserver(
+    ([entry]) => {
+      paused.value = !entry.isIntersecting
+    },
+    { threshold: 0 },
+  )
+  observer.observe(rootEl.value)
+})
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  observer = null
+})
+</script>
+
 <template>
-  <div class="hero-doodle" aria-hidden="true">
-    <svg viewBox="0 0 640 520" fill="none">
+  <div
+    ref="rootEl"
+    class="hero-doodle"
+    :class="{ 'hero-doodle--paused': paused }"
+    aria-hidden="true"
+  >
+    <svg class="hero-doodle__art" viewBox="0 0 640 520" fill="none">
       <g class="hero-doodle__faint">
         <path
           d="M118 70C240 34 430 40 520 92C566 170 560 330 512 420C400 468 230 466 132 420C86 330 84 160 118 70Z"
@@ -48,12 +77,6 @@
         />
         <circle cx="570" cy="196" r="6" stroke="currentColor" stroke-width="1.3" />
         <path d="M482 242H560" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="4 5" />
-      </g>
-
-      <g class="hero-doodle__plane">
-        <path d="M520 56L586 34L556 88L544 66Z" fill="#ffffff" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-        <path d="M586 34L544 66M544 66L540 84" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-        <path d="M498 98C516 72 544 60 572 52" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="4 6" />
       </g>
 
       <g class="hero-doodle__details">
@@ -107,21 +130,44 @@
         <rect x="84" y="368" width="12" height="18" rx="3" fill="#f4f2ec" stroke="currentColor" stroke-width="1.5" />
         <path d="M112 368V386M168 368V386" stroke="currentColor" stroke-width="1.2" />
       </g>
+    </svg>
 
+    <svg class="hero-doodle__plane-layer" viewBox="0 0 640 520" fill="none" aria-hidden="true">
+      <g class="hero-doodle__plane">
+        <path d="M520 56L586 34L556 88L544 66Z" fill="#ffffff" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+        <path d="M586 34L544 66M544 66L540 84" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        <path d="M498 98C516 72 544 60 572 52" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="4 6" />
+      </g>
     </svg>
   </div>
 </template>
 
 <style scoped>
 .hero-doodle {
+  position: relative;
   width: 100%;
   color: var(--cl-ink);
 }
 
-.hero-doodle svg {
+.hero-doodle__art {
   width: 100%;
   height: auto;
   overflow: visible;
+}
+
+.hero-doodle__plane-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  transform-origin: 86% 11.5%;
+  animation: hero-plane-drift 5.5s ease-in-out infinite;
+}
+
+.hero-doodle--paused .hero-doodle__plane-layer {
+  animation-play-state: paused;
 }
 
 .hero-doodle__faint {
@@ -144,11 +190,6 @@
   filter: drop-shadow(4px 6px 0 rgba(34, 34, 34, 0.05));
 }
 
-.hero-doodle__plane {
-  animation: hero-plane-drift 5.5s ease-in-out infinite;
-  transform-origin: 550px 60px;
-}
-
 @keyframes hero-plane-drift {
   0%,
   100% {
@@ -160,7 +201,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-doodle__plane {
+  .hero-doodle__plane-layer {
     animation: none;
   }
 }

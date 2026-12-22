@@ -110,7 +110,7 @@ defineProps<{
   background:
     linear-gradient(var(--cl-subtle) 1px, transparent 1px),
     linear-gradient(90deg, var(--cl-subtle) 1px, transparent 1px);
-  background-color: #f2f1eb;
+  background-color: var(--cl-surface-band);
   background-size: 28px 28px;
 }
 
@@ -147,7 +147,7 @@ defineProps<{
 }
 
 .auth-note span {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .auth-note strong {
@@ -175,9 +175,9 @@ defineProps<{
   position: absolute;
   top: 2px;
   right: 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.08em;
 }
 
@@ -207,17 +207,6 @@ defineProps<{
 
   .auth-panel {
     padding: 32px;
-  }
-}
-
-@media (max-width: 520px) {
-  .auth-page {
-    padding: 24px 16px 48px;
-  }
-
-  .auth-story,
-  .auth-panel {
-    padding: 24px;
   }
 }
 

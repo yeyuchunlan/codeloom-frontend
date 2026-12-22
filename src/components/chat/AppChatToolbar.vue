@@ -14,11 +14,10 @@ import BrandLogo from '@/components/BrandLogo.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
 import { formatCodeGenType } from '@/utils/codeGenTypes'
-import { shortId } from '@/utils/id'
+import { formatTime } from '@/utils/time'
 
 const props = defineProps<{
   app?: API.AppVO
-  appId: string | number
   isOwner: boolean
   isVueProject: boolean
   isGenerating: boolean
@@ -43,6 +42,10 @@ const canRebuild = computed(
     props.isVueProject &&
     !props.isGenerating &&
     ['failed', 'not_built'].includes(props.buildStatusStatus || ''),
+)
+
+const appMeta = computed(() =>
+  props.app?.updateTime ? `更新于 ${formatTime(props.app.updateTime, 'MM-DD HH:mm')}` : '正在加载应用',
 )
 
 const onMoreClick: MenuProps['onClick'] = ({ key }) => {
@@ -77,9 +80,7 @@ const onMoreClick: MenuProps['onClick'] = ({ key }) => {
             {{ formatCodeGenType(app.codeGenType) }}
           </SketchTag>
         </div>
-        <span class="workspace-app-id" :title="appId ? String(appId) : undefined">
-          APP / {{ appId ? shortId(appId) : 'NEW' }}
-        </span>
+        <span class="workspace-app-meta">{{ appMeta }}</span>
       </div>
     </div>
 
@@ -194,14 +195,14 @@ const onMoreClick: MenuProps['onClick'] = ({ key }) => {
 <style scoped>
 .workspace-header {
   display: flex;
-  min-height: 64px;
+  min-height: var(--cl-workspace-header-height);
   flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
   padding: 9px 18px;
   border-bottom: 1px solid var(--cl-border);
-  background: rgba(248, 247, 242, 0.98);
+  background: var(--cl-bg);
 }
 
 .header-left,
@@ -265,13 +266,13 @@ const onMoreClick: MenuProps['onClick'] = ({ key }) => {
   white-space: nowrap;
 }
 
-.workspace-app-id {
+.workspace-app-meta {
   display: block;
   margin-top: -1px;
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: var(--cl-text-2xs);
+  letter-spacing: 0.02em;
 }
 
 @media (max-width: 900px) {
@@ -281,35 +282,6 @@ const onMoreClick: MenuProps['onClick'] = ({ key }) => {
     top: 0;
     flex-wrap: wrap;
     padding: 9px 14px;
-  }
-}
-
-@media (max-width: 680px) {
-  .workspace-header {
-    gap: 7px;
-  }
-
-  .workspace-brand-divider {
-    display: none;
-  }
-
-  .workspace-app-title {
-    max-width: 56vw;
-  }
-
-  .app-name {
-    max-width: 44vw;
-    font-size: 14px;
-  }
-
-  .header-right {
-    width: 100%;
-    justify-content: flex-start;
-    padding-bottom: 1px;
-  }
-
-  .workspace-action {
-    flex: none;
   }
 }
 
@@ -337,13 +309,18 @@ const onMoreClick: MenuProps['onClick'] = ({ key }) => {
   }
 
   .workspace-type-tag,
-  .workspace-app-id {
+  .workspace-app-meta,
+  .workspace-brand-divider {
     display: none;
   }
 
   .app-name {
     max-width: 100%;
     font-size: 14px;
+  }
+
+  .workspace-action {
+    flex: none;
   }
 
   .workspace-action--desktop {

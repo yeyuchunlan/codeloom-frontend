@@ -85,26 +85,35 @@ withDefaults(
 }
 
 .sketch-card__skeleton span {
+  position: relative;
   display: block;
+  overflow: hidden;
   height: 12px;
   border-radius: var(--cl-radius-pill);
+  background: var(--cl-subtle);
+}
+
+.sketch-card__skeleton span::after {
+  position: absolute;
+  inset: 0;
+  content: '';
   background: linear-gradient(
     90deg,
-    var(--cl-subtle) 0%,
+    transparent 0%,
     var(--cl-hover) 50%,
-    var(--cl-subtle) 100%
+    transparent 100%
   );
-  background-size: 200% 100%;
+  transform: translateX(-100%);
   animation: sketch-skeleton 1.2s ease-in-out infinite;
 }
 
 @keyframes sketch-skeleton {
   to {
-    background-position: -200% 0;
+    transform: translateX(100%);
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .sketch-card__header,
   .sketch-card__body {
     padding: 16px;

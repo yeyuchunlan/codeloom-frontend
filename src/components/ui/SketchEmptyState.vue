@@ -104,7 +104,7 @@ withDefaults(
 .sketch-empty__description {
   max-width: 400px;
   margin: 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 14px;
 }
 

@@ -8,7 +8,6 @@ import { updatePassword, updateSelf } from '@/api/userController'
 import { listMyTurns } from '@/api/chatHistoryController'
 import { uploadAvatar } from '@/api/manual/upload'
 import { formatTime } from '@/utils/time'
-import { stripActionMarker } from '@/utils/chatActionMarker'
 import SketchAvatar from '@/components/ui/SketchAvatar.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
@@ -243,7 +242,7 @@ const savePassword = async () => {
         </div>
 
         <label class="profile-field">
-          <span>昵称</span>
+          <span class="profile-field__label">昵称</span>
           <SketchInput
             v-model:value="profileForm.userName"
             :maxlength="20"
@@ -254,7 +253,7 @@ const savePassword = async () => {
         </label>
 
         <label class="profile-field">
-          <span>简介</span>
+          <span class="profile-field__label">简介</span>
           <SketchTextarea
             v-model:value="profileForm.userProfile"
             :rows="4"
@@ -283,7 +282,7 @@ const savePassword = async () => {
         </div>
 
         <label class="profile-field">
-          <span>旧密码</span>
+          <span class="profile-field__label">旧密码</span>
           <SketchPasswordInput
             v-model:value="passwordForm.oldPassword"
             placeholder="输入当前密码"
@@ -292,7 +291,7 @@ const savePassword = async () => {
           />
         </label>
         <label class="profile-field">
-          <span>新密码</span>
+          <span class="profile-field__label">新密码</span>
           <SketchPasswordInput
             v-model:value="passwordForm.newPassword"
             placeholder="至少 8 位"
@@ -301,7 +300,7 @@ const savePassword = async () => {
           />
         </label>
         <label class="profile-field">
-          <span>确认新密码</span>
+          <span class="profile-field__label">确认新密码</span>
           <SketchPasswordInput
             v-model:value="passwordForm.checkPassword"
             placeholder="再次输入新密码"
@@ -355,7 +354,7 @@ const savePassword = async () => {
                 </span>
               </div>
               <p class="history-item__preview">
-                {{ stripActionMarker(turn.messagePreview || '') || '—' }}
+                {{ turn.messagePreview || '—' }}
               </p>
             </button>
           </li>
@@ -388,14 +387,14 @@ const savePassword = async () => {
 
 .profile-title {
   margin: 10px 0 12px;
-  font-size: clamp(30px, 4vw, 46px);
+  font-size: clamp(30px, 3.6vw, 44px);
   font-weight: 700;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
 }
 
 .profile-description {
   margin: 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 14px;
   line-height: 1.75;
 }
@@ -423,7 +422,7 @@ const savePassword = async () => {
 
 .avatar-hint {
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   line-height: 1.5;
 }
 
@@ -436,7 +435,7 @@ const savePassword = async () => {
   margin-bottom: 16px;
 }
 
-.profile-field > span {
+.profile-field__label {
   display: block;
   margin-bottom: 6px;
   color: var(--cl-muted-strong);
@@ -458,7 +457,7 @@ const savePassword = async () => {
   padding: 10px 12px;
   border: 1px dashed var(--cl-border-strong);
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   line-height: 1.65;
 }
 
@@ -475,7 +474,7 @@ const savePassword = async () => {
 
 .history-hint {
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .history-state {
@@ -506,8 +505,8 @@ const savePassword = async () => {
   text-align: left;
   cursor: pointer;
   transition:
-    border-color var(--cl-duration) var(--cl-ease),
-    background-color var(--cl-duration) var(--cl-ease);
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    background-color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .history-item:hover {
@@ -532,7 +531,7 @@ const savePassword = async () => {
 .history-item__time {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .history-item__preview {
@@ -555,7 +554,7 @@ const savePassword = async () => {
 
 .history-end {
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 @media (max-width: 900px) {

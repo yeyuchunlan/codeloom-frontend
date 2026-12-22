@@ -47,7 +47,7 @@ const currentYear = new Date().getFullYear()
   height: 24px;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 768px) {
   .site-footer__inner {
     align-items: flex-start;
     flex-direction: column;

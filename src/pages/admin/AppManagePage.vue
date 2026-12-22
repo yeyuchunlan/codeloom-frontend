@@ -719,7 +719,7 @@ const deleteApp = async (id: number | undefined) => {
   overflow: hidden;
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -780,7 +780,7 @@ const deleteApp = async (id: number | undefined) => {
 .drawer-title__meta {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-loading,
@@ -819,7 +819,7 @@ const deleteApp = async (id: number | undefined) => {
 .drawer-section__count {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-tags {
@@ -855,7 +855,7 @@ const deleteApp = async (id: number | undefined) => {
 
 .drawer-meta code {
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-block {
@@ -866,7 +866,7 @@ const deleteApp = async (id: number | undefined) => {
   display: block;
   margin-bottom: 4px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-block pre {
@@ -902,7 +902,7 @@ const deleteApp = async (id: number | undefined) => {
 
 .drawer-stat span {
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-stat strong {
@@ -918,7 +918,7 @@ const deleteApp = async (id: number | undefined) => {
 .drawer-hint {
   margin: 8px 0 0;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-list {
@@ -941,8 +941,8 @@ const deleteApp = async (id: number | undefined) => {
   text-align: left;
   cursor: pointer;
   transition:
-    border-color var(--cl-duration) var(--cl-ease),
-    background-color var(--cl-duration) var(--cl-ease);
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    background-color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .drawer-item:hover {
@@ -961,7 +961,7 @@ const deleteApp = async (id: number | undefined) => {
 .drawer-turn__time {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-turn__preview {
@@ -982,12 +982,12 @@ const deleteApp = async (id: number | undefined) => {
   align-items: center;
   gap: 8px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-item__meta code {
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-actions {
@@ -997,13 +997,13 @@ const deleteApp = async (id: number | undefined) => {
   padding-top: 4px;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .date-range-picker {
     width: 100% !important;
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .drawer-meta,
   .drawer-stats {
     grid-template-columns: 1fr;

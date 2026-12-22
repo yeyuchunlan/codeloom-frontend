@@ -103,8 +103,8 @@ const handleInput = (event: Event) => {
   background: var(--cl-surface);
   color: var(--cl-ink);
   transition:
-    border-color var(--cl-duration) var(--cl-ease),
-    box-shadow var(--cl-duration) var(--cl-ease);
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    box-shadow var(--cl-duration-fast) var(--cl-ease);
 }
 
 .sketch-input:hover {
@@ -159,7 +159,7 @@ const handleInput = (event: Event) => {
   display: inline-flex;
   flex: none;
   align-items: center;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .sketch-input__prefix {

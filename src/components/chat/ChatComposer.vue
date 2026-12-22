@@ -18,6 +18,8 @@ const emit = defineEmits<{
   (event: 'stop'): void
 }>()
 
+const AUTO_SIZE = { minRows: 3, maxRows: 6 }
+
 const onKeydown = (event: KeyboardEvent) => {
   if (event.isComposing || event.shiftKey) return
   event.preventDefault()
@@ -34,7 +36,7 @@ const onKeydown = (event: KeyboardEvent) => {
           :placeholder="placeholder"
           :rows="3"
           :maxlength="1000"
-          show-count
+          :auto-size="AUTO_SIZE"
           resize="none"
           :disabled="disabled"
           aria-label="发送给 AI 的消息"
@@ -43,25 +45,28 @@ const onKeydown = (event: KeyboardEvent) => {
           @keydown.enter="onKeydown"
         />
       </a-tooltip>
-      <div class="input-actions">
-        <SketchButton
-          variant="primary"
-          size="small"
-          icon-only
-          :aria-label="isCooling ? '正在停止上一轮' : isGenerating ? '停止生成' : '发送消息'"
-          :title="isCooling ? '正在停止上一轮，请稍候' : isGenerating ? '停止生成' : '发送消息'"
-          :disabled="isGenerating ? !isOwner : disabled"
-          @click="isGenerating ? emit('stop') : emit('send')"
-        >
-          <template #icon>
-            <Square v-if="isGenerating" />
-            <Send v-else />
-          </template>
-        </SketchButton>
+      <div class="composer-footer">
+        <span class="composer-shortcut">
+          {{ isCooling ? '正在停止上一轮…' : 'Enter 发送 / Shift+Enter 换行' }}
+        </span>
+        <span class="composer-count" aria-hidden="true">{{ value.length }}/1000</span>
+        <div class="input-actions">
+          <SketchButton
+            variant="primary"
+            size="small"
+            icon-only
+            :aria-label="isCooling ? '正在停止上一轮' : isGenerating ? '停止生成' : '发送消息'"
+            :title="isCooling ? '正在停止上一轮，请稍候' : isGenerating ? '停止生成' : '发送消息'"
+            :disabled="isGenerating ? !isOwner : disabled"
+            @click="isGenerating ? emit('stop') : emit('send')"
+          >
+            <template #icon>
+              <Square v-if="isGenerating" />
+              <Send v-else />
+            </template>
+          </SketchButton>
+        </div>
       </div>
-      <span class="composer-shortcut">
-        {{ isCooling ? '正在停止上一轮…' : 'Enter 发送 / Shift+Enter 换行' }}
-      </span>
     </div>
   </div>
 </template>
@@ -75,45 +80,39 @@ const onKeydown = (event: KeyboardEvent) => {
 }
 
 .input-wrapper {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .composer-input :deep(.sketch-textarea__control) {
-  padding: 10px 46px 30px 12px;
+  padding: 10px 12px;
   font-size: 14px;
 }
 
-.composer-input :deep(.sketch-textarea__count) {
-  right: 50px;
-  bottom: 10px;
-  color: var(--cl-muted-strong);
-  font-size: 11px;
-}
-
-.input-actions {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
+.composer-footer {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 12px;
 }
 
 .composer-shortcut {
-  position: absolute;
-  bottom: 10px;
-  left: 12px;
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.02em;
 }
 
-@media (max-width: 680px) {
-  .input-container {
-    padding: 11px 14px 14px;
-  }
+.composer-count {
+  margin-left: auto;
+  color: var(--cl-muted-strong);
+  font-size: var(--cl-text-2xs);
+  font-variant-numeric: tabular-nums;
+}
 
-  .composer-shortcut {
-    display: none;
-  }
+.input-actions {
+  flex: none;
 }
 
 @media (max-width: 768px) {
@@ -121,14 +120,16 @@ const onKeydown = (event: KeyboardEvent) => {
     padding: 10px 12px calc(12px + var(--cl-safe-bottom));
   }
 
+  .composer-shortcut {
+    display: none;
+  }
+
   .composer-input :deep(.sketch-textarea__control) {
-    padding: 10px 52px 26px 12px;
     font-size: 16px;
   }
 
-  .input-actions {
-    right: 6px;
-    bottom: 6px;
+  .composer-footer {
+    min-height: 44px;
   }
 
   .input-actions :deep(.sketch-button) {

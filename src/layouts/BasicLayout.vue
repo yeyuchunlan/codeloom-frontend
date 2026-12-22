@@ -30,7 +30,7 @@ const routeTransitionEnabled = computed(() => !isWorkspace.value && !prevWorkspa
       }"
     >
       <router-view v-slot="{ Component }">
-        <Transition name="route-fade" mode="out-in">
+        <Transition name="route-fade">
           <component :is="Component" :key="route.path" />
         </Transition>
       </router-view>
@@ -69,19 +69,16 @@ const routeTransitionEnabled = computed(() => !isWorkspace.value && !prevWorkspa
   overflow: hidden;
 }
 
-.route-fade-enter-active,
-.route-fade-leave-active {
-  transition: opacity var(--cl-duration-fast) var(--cl-ease);
+.route-fade-enter-active {
+  transition: opacity 120ms var(--cl-ease);
 }
 
-.route-fade-enter-from,
-.route-fade-leave-to {
+.route-fade-enter-from {
   opacity: 0;
 }
 
 /* 工作台相关切换保持瞬时：压到 0ms，避免动态切换 Transition 的 css 属性触发 vnode 链断裂 */
-.app-main--no-route-fade :deep(.route-fade-enter-active),
-.app-main--no-route-fade :deep(.route-fade-leave-active) {
+.app-main--no-route-fade :deep(.route-fade-enter-active) {
   transition-duration: 0ms;
 }
 

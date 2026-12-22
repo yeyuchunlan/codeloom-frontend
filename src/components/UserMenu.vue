@@ -85,8 +85,8 @@ const doLogout = async () => {
   font-weight: 600;
   cursor: pointer;
   transition:
-    background-color var(--cl-duration) var(--cl-ease),
-    border-color var(--cl-duration) var(--cl-ease);
+    background-color var(--cl-duration-fast) var(--cl-ease),
+    border-color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .user-menu-trigger:hover {
@@ -104,7 +104,7 @@ const doLogout = async () => {
 .user-menu-trigger__chevron {
   width: 13px;
   height: 13px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .user-menu-logout-icon {
@@ -120,7 +120,7 @@ const doLogout = async () => {
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 768px) {
   .user-menu-trigger__name {
     display: none;
   }

@@ -16,6 +16,18 @@ const md: MarkdownIt = new MarkdownIt({
   typographer: true,
 })
 
+type RenderRule = NonNullable<typeof md.renderer.rules.table_open>
+const defaultTableOpen: RenderRule =
+  md.renderer.rules.table_open ??
+  ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options))
+const defaultTableClose: RenderRule =
+  md.renderer.rules.table_close ??
+  ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options))
+md.renderer.rules.table_open = (tokens, idx, options, env, self) =>
+  `<div class="md-table-wrap">${defaultTableOpen(tokens, idx, options, env, self)}`
+md.renderer.rules.table_close = (tokens, idx, options, env, self) =>
+  `${defaultTableClose(tokens, idx, options, env, self)}</div>`
+
 const nonTextBlocks = new Set(['HR', 'TABLE', 'IMG', 'BR', 'VIDEO', 'IFRAME', 'INPUT', 'SVG'])
 
 const container = ref<HTMLElement>()
@@ -38,54 +50,21 @@ const placeCaret = () => {
   }
   const span = document.createElement('span')
   span.className = 'markdown-caret'
+  // 负延迟按当前时间取相位，避免每次重渲染都从 0 重播闪烁周期
+  span.style.animationDelay = `-${(performance.now() % 1000) / 1000}s`
   node.appendChild(span)
   caret = span
 }
 
-// 流式期间按帧合并渲染，避免每个字符批次都全量重算 Markdown
-const STREAM_RENDER_INTERVAL = 120
-let renderTimer: number | null = null
-let lastRenderAt = 0
-
-const clearRenderTimer = () => {
-  if (renderTimer !== null) {
-    window.clearTimeout(renderTimer)
-    renderTimer = null
-  }
-}
-
-const flushRender = () => {
-  clearRenderTimer()
-  lastRenderAt = performance.now()
+const render = () => {
   displayHtml.value = md.render(props.content)
   void nextTick(placeCaret)
 }
 
-watch(
-  [() => props.content, () => props.streaming],
-  ([, streaming]) => {
-    if (!streaming) {
-      flushRender()
-      return
-    }
-    const wait = STREAM_RENDER_INTERVAL - (performance.now() - lastRenderAt)
-    if (wait <= 0) {
-      flushRender()
-      return
-    }
-    if (renderTimer === null) {
-      renderTimer = window.setTimeout(() => {
-        renderTimer = null
-        lastRenderAt = performance.now()
-        displayHtml.value = md.render(props.content)
-        void nextTick(placeCaret)
-      }, wait)
-    }
-  },
-  { immediate: true },
-)
+// 流式期间由上游打字机统一节流，这里直接渲染，避免双定时器节奏错位
+watch([() => props.content, () => props.streaming], render, { immediate: true })
 
-onBeforeUnmount(clearRenderTimer)
+onBeforeUnmount(removeCaret)
 </script>
 
 <template>
@@ -94,8 +73,9 @@ onBeforeUnmount(clearRenderTimer)
 
 <style scoped>
 .markdown-content {
-  color: var(--cl-ink);
+  color: var(--cl-ink-strong);
   font-size: 14px;
+  font-weight: 500;
   line-height: 1.72;
   overflow-wrap: anywhere;
 }
@@ -164,6 +144,7 @@ onBeforeUnmount(clearRenderTimer)
   border-left: 2px dashed var(--cl-border-strong);
   background: var(--cl-subtle);
   color: var(--cl-muted-strong);
+  font-weight: 400;
 }
 
 .markdown-content :deep(code) {
@@ -182,7 +163,7 @@ onBeforeUnmount(clearRenderTimer)
   overflow-x: auto;
   border: 1px solid var(--cl-border);
   border-radius: var(--cl-radius-sm);
-  background: #f5f3ed;
+  background: var(--cl-surface-code);
   scrollbar-color: var(--cl-border-strong) transparent;
   scrollbar-width: thin;
 }
@@ -195,9 +176,16 @@ onBeforeUnmount(clearRenderTimer)
   line-height: 1.55;
 }
 
+.markdown-content :deep(.md-table-wrap) {
+  margin: 0.9em 0;
+  overflow-x: auto;
+  scrollbar-color: var(--cl-border-strong) transparent;
+  scrollbar-width: thin;
+}
+
 .markdown-content :deep(table) {
   width: 100%;
-  margin: 0.9em 0;
+  margin: 0;
   border-collapse: collapse;
   font-size: 0.9em;
 }

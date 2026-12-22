@@ -16,7 +16,6 @@ import {
   readQueryPageSize,
   readQueryString,
 } from '@/utils/query'
-import { stripActionMarker } from '@/utils/chatActionMarker'
 import SketchAvatar from '@/components/ui/SketchAvatar.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
@@ -756,7 +755,7 @@ onMounted(() => {
               @click="goChatManage(drawerUser.id)"
             >
               <p class="drawer-message__preview">
-                {{ stripActionMarker(msg.messagePreview || '') }}
+                {{ msg.messagePreview || '' }}
               </p>
               <div class="drawer-item__meta">
                 <SketchTag :variant="msg.messageType === 'user' ? 'outline' : 'dashed'" size="small">
@@ -781,7 +780,7 @@ onMounted(() => {
     >
       <div class="user-modal-form">
         <label class="user-modal-field">
-          <span>账号</span>
+          <span class="user-modal-field__label">账号</span>
           <SketchInput
             v-model:value="userForm.userAccount"
             :disabled="isEditingUser"
@@ -791,7 +790,7 @@ onMounted(() => {
           />
         </label>
         <label class="user-modal-field">
-          <span>用户名</span>
+          <span class="user-modal-field__label">用户名</span>
           <SketchInput
             v-model:value="userForm.userName"
             :maxlength="20"
@@ -801,7 +800,7 @@ onMounted(() => {
           />
         </label>
         <label class="user-modal-field">
-          <span>角色</span>
+          <span class="user-modal-field__label">角色</span>
           <a-select
             v-model:value="userForm.userRole"
             :options="roleOptions"
@@ -810,7 +809,7 @@ onMounted(() => {
           />
         </label>
         <label class="user-modal-field">
-          <span>简介</span>
+          <span class="user-modal-field__label">简介</span>
           <SketchTextarea
             v-model:value="userForm.userProfile"
             :rows="3"
@@ -864,7 +863,7 @@ onMounted(() => {
 .user-cell__sub {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 #userManagePage :deep(.user-toolbar) {
@@ -895,7 +894,7 @@ onMounted(() => {
   display: block;
 }
 
-.user-modal-field > span {
+.user-modal-field__label {
   display: block;
   margin-bottom: 6px;
   color: var(--cl-muted-strong);
@@ -908,7 +907,7 @@ onMounted(() => {
   padding: 9px 11px;
   border: 1px dashed var(--cl-border-strong);
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   line-height: 1.6;
 }
 
@@ -921,7 +920,7 @@ onMounted(() => {
 .drawer-title__meta {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-loading,
@@ -999,7 +998,7 @@ onMounted(() => {
 
 .drawer-meta code {
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-stats {
@@ -1020,7 +1019,7 @@ onMounted(() => {
 
 .drawer-stat span {
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-stat strong {
@@ -1053,8 +1052,8 @@ onMounted(() => {
   text-align: left;
   cursor: pointer;
   transition:
-    border-color var(--cl-duration) var(--cl-ease),
-    background-color var(--cl-duration) var(--cl-ease);
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    background-color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .drawer-item:hover {
@@ -1084,12 +1083,12 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-item__meta code {
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-item--message {
@@ -1110,13 +1109,13 @@ onMounted(() => {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .date-range-picker {
     width: 100% !important;
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .drawer-meta,
   .drawer-stats {
     grid-template-columns: 1fr;

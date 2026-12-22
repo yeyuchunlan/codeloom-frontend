@@ -92,25 +92,39 @@ const emit = defineEmits<Emits>()
 
 <style scoped>
 .app-card {
+  position: relative;
   display: flex;
   min-width: 0;
   flex-direction: column;
-  overflow: hidden;
   border: 1px solid var(--cl-border);
   border-radius: var(--cl-radius-md);
   background: var(--cl-surface);
   box-shadow: var(--cl-shadow-soft);
   transition:
     transform var(--cl-duration) var(--cl-ease),
-    box-shadow var(--cl-duration) var(--cl-ease),
     border-color var(--cl-duration) var(--cl-ease);
+}
+
+.app-card::after {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: var(--cl-shadow-raised);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--cl-duration) var(--cl-ease);
 }
 
 .app-card:hover,
 .app-card:focus-within {
   border-color: var(--cl-border-strong);
-  box-shadow: var(--cl-shadow-raised);
   transform: translateY(-2px);
+}
+
+.app-card:hover::after,
+.app-card:focus-within::after {
+  opacity: 1;
 }
 
 .app-card__preview {
@@ -118,10 +132,11 @@ const emit = defineEmits<Emits>()
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-bottom: 1px solid var(--cl-border);
+  border-radius: calc(var(--cl-radius-md) - 1px) calc(var(--cl-radius-md) - 1px) 0 0;
   background:
     linear-gradient(var(--cl-subtle) 1px, transparent 1px),
     linear-gradient(90deg, var(--cl-subtle) 1px, transparent 1px);
-  background-color: #f3f1eb;
+  background-color: var(--cl-surface-sunken);
   background-size: 18px 18px;
 }
 
@@ -129,11 +144,6 @@ const emit = defineEmits<Emits>()
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 240ms var(--cl-ease);
-}
-
-.app-card:hover .app-card__preview > img {
-  transform: scale(1.025);
 }
 
 .app-card__placeholder {
@@ -164,9 +174,9 @@ const emit = defineEmits<Emits>()
   padding: 2px 5px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.88);
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -233,8 +243,8 @@ const emit = defineEmits<Emits>()
   font-weight: 600;
   cursor: pointer;
   transition:
-    border-color var(--cl-duration) var(--cl-ease),
-    background-color var(--cl-duration) var(--cl-ease);
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    background-color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .app-card__primary {
@@ -263,7 +273,7 @@ const emit = defineEmits<Emits>()
   stroke-width: 1.8;
 }
 
-@media (max-width: 620px) {
+@media (max-width: 768px) {
   .app-card__primary,
   .app-card__secondary {
     min-height: 44px;

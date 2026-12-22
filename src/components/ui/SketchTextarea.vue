@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, watch } from 'vue'
 import { Form } from 'ant-design-vue'
 
 defineOptions({ inheritAttrs: false })
 
-withDefaults(
+interface AutoSizeOptions {
+  minRows?: number
+  maxRows?: number
+}
+
+const props = withDefaults(
   defineProps<{
     value?: string
     placeholder?: string
@@ -15,6 +20,7 @@ withDefaults(
     readonly?: boolean
     resize?: 'none' | 'vertical' | 'horizontal' | 'both'
     ariaLabel?: string
+    autoSize?: boolean | AutoSizeOptions
   }>(),
   {
     value: '',
@@ -24,6 +30,7 @@ withDefaults(
     disabled: false,
     readonly: false,
     resize: 'vertical',
+    autoSize: false,
   },
 )
 
@@ -48,6 +55,70 @@ const fieldAttrs = computed(() => {
   return rest
 })
 
+const controlEl = ref<HTMLTextAreaElement>()
+let lastWidth = 0
+let widthObserver: ResizeObserver | null = null
+
+const autoSizeConfig = computed(() => {
+  if (!props.autoSize) return null
+  const options = props.autoSize === true ? {} : props.autoSize
+  return {
+    minRows: options.minRows ?? props.rows,
+    maxRows: options.maxRows ?? Number.POSITIVE_INFINITY,
+  }
+})
+
+const resizeToFit = () => {
+  const el = controlEl.value
+  const config = autoSizeConfig.value
+  if (!el || !config || el.clientWidth === 0) return
+  lastWidth = el.clientWidth
+  const style = getComputedStyle(el)
+  const lineHeight = Number.parseFloat(style.lineHeight) || 20
+  const paddingY = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom)
+  el.style.height = 'auto'
+  const contentHeight = Math.max(el.scrollHeight, config.minRows * lineHeight + paddingY)
+  const maxHeight = Number.isFinite(config.maxRows)
+    ? config.maxRows * lineHeight + paddingY
+    : Number.POSITIVE_INFINITY
+  el.style.height = `${Math.min(contentHeight, maxHeight)}px`
+  el.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden'
+}
+
+watch(
+  () => props.value,
+  () => {
+    if (autoSizeConfig.value) void nextTick(resizeToFit)
+  },
+)
+watch(
+  () => {
+    const config = autoSizeConfig.value
+    return config ? `${config.minRows}:${config.maxRows}` : ''
+  },
+  (key) => {
+    if (key) void nextTick(resizeToFit)
+  },
+)
+
+onMounted(() => {
+  if (!autoSizeConfig.value) return
+  resizeToFit()
+  if (controlEl.value && typeof ResizeObserver !== 'undefined') {
+    widthObserver = new ResizeObserver(() => {
+      const el = controlEl.value
+      if (!el || el.clientWidth === lastWidth) return
+      resizeToFit()
+    })
+    widthObserver.observe(controlEl.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  widthObserver?.disconnect()
+  widthObserver = null
+})
+
 const handleInput = (event: Event) => {
   const value = (event.target as HTMLTextAreaElement).value
   emit('update:value', value)
@@ -58,10 +129,17 @@ const handleInput = (event: Event) => {
 <template>
   <span
     class="sketch-textarea"
-    :class="[rootClass, { 'sketch-textarea--disabled': disabled }]"
+    :class="[
+      rootClass,
+      {
+        'sketch-textarea--disabled': disabled,
+        'sketch-textarea--counted': showCount && maxlength,
+      },
+    ]"
     :style="rootStyle"
   >
     <textarea
+      ref="controlEl"
       v-bind="fieldAttrs"
       :id="fieldId"
       :value="value"
@@ -72,7 +150,7 @@ const handleInput = (event: Event) => {
       :readonly="readonly"
       :aria-label="ariaLabel"
       class="sketch-textarea__control"
-      :style="{ resize }"
+      :style="{ resize: autoSize ? 'none' : resize }"
       @input="handleInput"
       @focus="emit('focus', $event)"
       @blur="emit('blur', $event)"
@@ -92,8 +170,8 @@ const handleInput = (event: Event) => {
   border-radius: var(--cl-radius-sm);
   background: var(--cl-surface);
   transition:
-    border-color var(--cl-duration) var(--cl-ease),
-    box-shadow var(--cl-duration) var(--cl-ease);
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    box-shadow var(--cl-duration-fast) var(--cl-ease);
 }
 
 .sketch-textarea:hover {
@@ -123,6 +201,10 @@ const handleInput = (event: Event) => {
   line-height: 1.65;
 }
 
+.sketch-textarea--counted .sketch-textarea__control {
+  padding-bottom: 6px;
+}
+
 .sketch-textarea__control::placeholder {
   color: var(--cl-placeholder);
 }
@@ -132,13 +214,14 @@ const handleInput = (event: Event) => {
 }
 
 .sketch-textarea__count {
-  position: absolute;
-  right: 10px;
-  bottom: 5px;
-  padding-left: 6px;
-  background: inherit;
+  display: block;
+  padding: 0 12px 7px;
   color: var(--cl-muted-strong);
-  font-size: 12px;
+  font-size: var(--cl-text-2xs);
   font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: right;
+  user-select: none;
+  pointer-events: none;
 }
 </style>

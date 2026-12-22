@@ -119,7 +119,7 @@ const goMyApps = () => {
 .not-found__description {
   max-width: 420px;
   margin: 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 14px;
   line-height: 1.75;
 }

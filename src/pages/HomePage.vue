@@ -69,6 +69,7 @@ const quickPrompts = [
 
 const isLoggedIn = computed(() => Boolean(loginUserStore.loginUser.id))
 const PROMPT_DRAFT_KEY = 'codeloom:home-prompt-draft'
+const COMPOSER_AUTO_SIZE = { minRows: 4, maxRows: 8 }
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -273,7 +274,7 @@ onMounted(() => {
             v-model:value="userPrompt"
             :rows="4"
             :maxlength="1000"
-            show-count
+            :auto-size="COMPOSER_AUTO_SIZE"
             resize="none"
             placeholder="例如：创建一个简洁的个人博客网站，包含文章列表、详情页和关于我……"
             class="composer__textarea"
@@ -285,19 +286,22 @@ onMounted(() => {
               <span class="status-dot" aria-hidden="true"></span>
               AI 已准备就绪
             </span>
-            <SketchButton
-              variant="primary"
-              size="large"
-              icon-only
-              :loading="creating"
-              aria-label="创建应用"
-              title="创建应用"
-              @click="createApp"
-            >
-              <template #icon>
-                <ArrowUp />
-              </template>
-            </SketchButton>
+            <div class="composer__actions">
+              <span class="composer__count" aria-hidden="true">{{ userPrompt.length }}/1000</span>
+              <SketchButton
+                variant="primary"
+                size="large"
+                icon-only
+                :loading="creating"
+                aria-label="创建应用"
+                title="创建应用"
+                @click="createApp"
+              >
+                <template #icon>
+                  <ArrowUp />
+                </template>
+              </SketchButton>
+            </div>
           </div>
         </div>
       </SketchFrame>
@@ -503,6 +507,13 @@ onMounted(() => {
   scroll-margin-top: 90px;
 }
 
+@media (min-width: 769px) and (max-width: 900px) {
+  #my-apps-title,
+  #featured-title {
+    scroll-margin-top: 132px;
+  }
+}
+
 .hero-section {
   padding: clamp(56px, 8vw, 104px) 0 clamp(40px, 6vw, 72px);
 }
@@ -559,7 +570,7 @@ onMounted(() => {
   align-items: center;
   gap: 9px;
   margin-top: 24px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 12px;
 }
 
@@ -581,9 +592,9 @@ onMounted(() => {
 .hero-art__caption {
   display: block;
   margin-top: -12px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.08em;
   text-align: right;
   text-transform: uppercase;
@@ -593,6 +604,12 @@ onMounted(() => {
   position: relative;
   z-index: 2;
   scroll-margin-top: 90px;
+}
+
+@media (min-width: 769px) and (max-width: 900px) {
+  .composer-section {
+    scroll-margin-top: 132px;
+  }
 }
 
 .composer-frame {
@@ -616,6 +633,20 @@ onMounted(() => {
   gap: 16px;
 }
 
+.composer__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.composer__count {
+  color: var(--cl-muted-strong);
+  font-family: var(--cl-font-mono);
+  font-size: var(--cl-text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
 .composer__top {
   margin-bottom: 11px;
 }
@@ -636,9 +667,9 @@ onMounted(() => {
 }
 
 .composer__hint {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.03em;
 }
 
@@ -648,21 +679,10 @@ onMounted(() => {
   box-shadow: none;
 }
 
-.composer__textarea :deep(.sketch-textarea) {
-  border: 0;
-  background: transparent;
-}
-
 .composer__textarea :deep(.sketch-textarea__control) {
-  padding: 8px 2px 28px;
+  padding: 8px 2px;
   font-size: clamp(16px, 1.7vw, 19px);
   line-height: 1.6;
-}
-
-.composer__textarea :deep(.sketch-textarea__count) {
-  right: 2px;
-  bottom: 4px;
-  background: var(--cl-surface);
 }
 
 .composer__bottom {
@@ -697,7 +717,7 @@ onMounted(() => {
   flex: none;
   padding-top: 9px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -723,13 +743,12 @@ onMounted(() => {
   font-weight: 600;
   cursor: pointer;
   transition:
-    border-color var(--cl-duration) var(--cl-ease),
-    background-color var(--cl-duration) var(--cl-ease),
-    color var(--cl-duration) var(--cl-ease);
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    background-color var(--cl-duration-fast) var(--cl-ease),
+    color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .quick-chip:hover {
-  border-style: solid;
   border-color: var(--cl-ink);
   background: var(--cl-surface);
   color: var(--cl-ink);
@@ -738,7 +757,7 @@ onMounted(() => {
 .quick-chip svg {
   width: 13px;
   height: 13px;
-  transition: transform var(--cl-duration) var(--cl-ease);
+  transition: transform var(--cl-duration-fast) var(--cl-ease);
 }
 
 .quick-chip:hover svg {
@@ -795,7 +814,7 @@ onMounted(() => {
 .capability span {
   overflow: hidden;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -808,7 +827,7 @@ onMounted(() => {
   padding-block: clamp(56px, 8vw, 90px);
   border-top: 1px dashed var(--cl-border);
   border-bottom: 1px dashed var(--cl-border);
-  background: #f2f0e9;
+  background: var(--cl-surface-band);
 }
 
 .section-heading {
@@ -825,16 +844,16 @@ onMounted(() => {
 
 .section-title {
   margin: 0;
-  font-size: clamp(30px, 4vw, 46px);
+  font-size: clamp(30px, 3.6vw, 44px);
   font-weight: 700;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
 }
 
 .section-count {
   padding-bottom: 6px;
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -862,14 +881,24 @@ onMounted(() => {
 
 .project-skeleton__preview,
 .project-skeleton__line {
+  position: relative;
   display: block;
+  overflow: hidden;
+  background: var(--cl-subtle);
+}
+
+.project-skeleton__preview::after,
+.project-skeleton__line::after {
+  position: absolute;
+  inset: 0;
+  content: '';
   background: linear-gradient(
     90deg,
-    var(--cl-subtle) 0%,
+    transparent 0%,
     var(--cl-hover) 50%,
-    var(--cl-subtle) 100%
+    transparent 100%
   );
-  background-size: 200% 100%;
+  transform: translateX(-100%);
   animation: home-skeleton 1.2s ease-in-out infinite;
 }
 
@@ -893,7 +922,7 @@ onMounted(() => {
 
 @keyframes home-skeleton {
   to {
-    background-position: -200% 0;
+    transform: translateX(100%);
   }
 }
 
@@ -908,7 +937,7 @@ onMounted(() => {
   align-items: center;
   gap: 18px;
   padding-block: 26px 40px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
 }
 
 .closing-note span {
@@ -924,11 +953,11 @@ onMounted(() => {
 .closing-note p {
   flex: none;
   margin: 0;
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.06em;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
   .hero-grid {
     grid-template-columns: minmax(0, 1fr) minmax(330px, 0.75fr);
   }
@@ -951,7 +980,7 @@ onMounted(() => {
   }
 }
 
-@media (max-width: 840px) {
+@media (max-width: 900px) {
   .hero-section {
     padding-top: 54px;
   }
@@ -980,7 +1009,7 @@ onMounted(() => {
   }
 }
 
-@media (max-width: 620px) {
+@media (max-width: 768px) {
   .hero-section {
     padding-top: 36px;
   }

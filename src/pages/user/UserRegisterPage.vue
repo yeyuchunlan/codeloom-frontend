@@ -212,7 +212,7 @@ const handleSubmit = async (values: API.UserRegisterRequest) => {
 .auth-switch__link svg {
   width: 15px;
   height: 15px;
-  transition: transform var(--cl-duration) var(--cl-ease);
+  transition: transform var(--cl-duration-fast) var(--cl-ease);
 }
 
 .auth-switch__link:hover svg {

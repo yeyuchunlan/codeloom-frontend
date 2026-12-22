@@ -230,11 +230,18 @@ const startPlayback = (text: string) => {
     return
   }
   const startedAt = Date.now()
-  const chunkSize = Math.max(1, Math.ceil(total / 120))
+  const frameInterval = 50
+  const chunkSize = Math.max(1, Math.ceil(total / 40))
   let revealed = 0
-  const tick = () => {
+  let lastPaint = 0
+  const tick = (now: number) => {
     rafId = null
     if (!isPlaying.value) return
+    if (now - lastPaint < frameInterval && revealed < total) {
+      rafId = requestAnimationFrame(tick)
+      return
+    }
+    lastPaint = now
     revealed = Math.min(total, revealed + chunkSize)
     displayText.value = text.slice(0, revealed)
     const overtime = Date.now() - startedAt > 2000
@@ -297,7 +304,7 @@ defineExpose({
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  background: #fbfaf7;
+  background: var(--cl-surface-muted);
 }
 
 .code-viewer__empty {
@@ -327,7 +334,7 @@ defineExpose({
   padding: 4px 10px;
   border-bottom: 1px dashed var(--cl-border);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .code-viewer__path {

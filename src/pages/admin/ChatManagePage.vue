@@ -5,7 +5,6 @@ import { message } from 'ant-design-vue'
 import { Search } from 'lucide-vue-next'
 import { getChatHistoryById, listAllChatHistoryByPageForAdmin } from '@/api/chatHistoryController'
 import { DATE_RANGE_PRESETS, formatTime } from '@/utils/time'
-import { stripActionMarker } from '@/utils/chatActionMarker'
 import { shortId } from '@/utils/id'
 import {
   readQueryId,
@@ -211,8 +210,7 @@ watch(
 )
 
 const previewText = (record: API.ChatHistoryAdminVO) => {
-  const text = stripActionMarker(record.messagePreview || '')
-  return text || '—'
+  return record.messagePreview || '—'
 }
 
 // ---------- 消息全文抽屉 ----------
@@ -220,6 +218,13 @@ const previewText = (record: API.ChatHistoryAdminVO) => {
 const detail = ref<API.ChatHistoryVO>()
 const detailLoading = ref(false)
 let detailToken = 0
+
+const detailReasoning = computed(() =>
+  (detail.value?.segments ?? [])
+    .filter((segment) => segment.kind === 'thinking')
+    .map((segment) => segment.text ?? '')
+    .join(''),
+)
 
 const updateDrawerQuery = (historyId?: string) => {
   const next: Record<string, string> = {}
@@ -479,9 +484,9 @@ const viewAppChat = (appId?: string | number) => {
           <pre class="message-full">{{ detail.message }}</pre>
         </section>
 
-        <details v-if="detail.reasoningContent" class="reasoning-fold">
-          <summary>深度思考（{{ detail.reasoningContent.length }} 字）</summary>
-          <pre>{{ detail.reasoningContent }}</pre>
+        <details v-if="detailReasoning" class="reasoning-fold">
+          <summary>深度思考（{{ detailReasoning.length }} 字）</summary>
+          <pre>{{ detailReasoning }}</pre>
         </details>
 
         <div class="drawer-actions">
@@ -516,7 +521,7 @@ const viewAppChat = (appId?: string | number) => {
 .entity-cell__id {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .preview-cell {
@@ -549,7 +554,7 @@ const viewAppChat = (appId?: string | number) => {
 
 .drawer-title__meta {
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .drawer-loading {
@@ -585,7 +590,7 @@ const viewAppChat = (appId?: string | number) => {
 
 .drawer-meta code {
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .detail-block {
@@ -596,7 +601,7 @@ const viewAppChat = (appId?: string | number) => {
   display: block;
   margin-bottom: 4px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .message-full {
@@ -636,7 +641,7 @@ const viewAppChat = (appId?: string | number) => {
   overflow: auto;
   border-top: 1px dashed var(--cl-border);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -649,13 +654,13 @@ const viewAppChat = (appId?: string | number) => {
   padding-top: 4px;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .date-range-picker {
     width: 100% !important;
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .drawer-meta {
     grid-template-columns: 1fr;
   }

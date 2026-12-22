@@ -273,11 +273,38 @@ declare namespace API {
   type ChatHistoryVO = {
     id?: number
     message?: string
-    reasoningContent?: string
+    segments?: ChatHistorySegmentVO[]
     messageType?: string
+    turnId?: string
+    turnUsage?: ChatTurnUsageVO
     appId?: number
     userId?: number
     createTime?: string
+  }
+
+  type ChatHistorySegmentVO = {
+    kind?: 'thinking' | 'text' | 'action'
+    text?: string
+    id?: string
+    name?: string
+    action?: string
+    path?: string
+    size?: number
+    summary?: string
+    state?: 'pending' | 'done' | 'failed'
+  }
+
+  type ChatTurnUsageVO = {
+    turnId?: string
+    inputTokens?: number
+    outputTokens?: number
+    totalTokens?: number
+    cachedInputTokens?: number
+    modelCallCount?: number
+    toolCallCount?: number
+    modelName?: string
+    durationMs?: number
+    status?: 'success' | 'cancelled' | 'failed' | 'incomplete'
   }
 
   type ChatTurnQueryRequest = {

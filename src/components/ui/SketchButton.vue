@@ -88,9 +88,9 @@ const handleClick = (event: MouseEvent) => {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--cl-duration) var(--cl-ease),
-    border-color var(--cl-duration) var(--cl-ease),
-    color var(--cl-duration) var(--cl-ease),
+    background-color var(--cl-duration-fast) var(--cl-ease),
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    color var(--cl-duration-fast) var(--cl-ease),
     transform var(--cl-duration-fast) var(--cl-ease);
 }
 

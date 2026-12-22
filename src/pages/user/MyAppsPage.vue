@@ -388,7 +388,7 @@ onMounted(() => {
     >
       <div class="rename-form">
         <label class="rename-field">
-          <span>应用名称</span>
+          <span class="rename-field__label">应用名称</span>
           <SketchInput
             v-model:value="renameValue"
             :maxlength="64"
@@ -425,7 +425,7 @@ onMounted(() => {
 .my-apps-description {
   max-width: 560px;
   margin: 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 14px;
   line-height: 1.7;
 }
@@ -441,7 +441,7 @@ onMounted(() => {
 .my-apps-count {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -473,7 +473,7 @@ onMounted(() => {
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-bottom: 1px solid var(--cl-border);
-  background-color: #f3f1eb;
+  background-color: var(--cl-surface-sunken);
 }
 
 .my-app-card__preview > img {
@@ -584,14 +584,24 @@ onMounted(() => {
 
 .my-app-skeleton__preview,
 .my-app-skeleton__line {
+  position: relative;
   display: block;
+  overflow: hidden;
+  background: var(--cl-subtle);
+}
+
+.my-app-skeleton__preview::after,
+.my-app-skeleton__line::after {
+  position: absolute;
+  inset: 0;
+  content: '';
   background: linear-gradient(
     90deg,
-    var(--cl-subtle) 0%,
+    transparent 0%,
     var(--cl-hover) 50%,
-    var(--cl-subtle) 100%
+    transparent 100%
   );
-  background-size: 200% 100%;
+  transform: translateX(-100%);
   animation: my-app-skeleton 1.2s ease-in-out infinite;
 }
 
@@ -615,7 +625,7 @@ onMounted(() => {
 
 @keyframes my-app-skeleton {
   to {
-    background-position: -200% 0;
+    transform: translateX(100%);
   }
 }
 
@@ -627,7 +637,7 @@ onMounted(() => {
   display: block;
 }
 
-.rename-field > span {
+.rename-field__label {
   display: block;
   margin-bottom: 6px;
   color: var(--cl-muted-strong);
@@ -635,7 +645,7 @@ onMounted(() => {
   font-weight: 600;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1180px) {
   .my-apps-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -661,7 +671,7 @@ onMounted(() => {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .my-apps-grid {
     grid-template-columns: 1fr;
   }

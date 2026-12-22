@@ -147,7 +147,7 @@ const goToLogin = () => {
   z-index: 50;
   top: 0;
   border-bottom: 1px solid var(--cl-border);
-  background: rgba(248, 247, 242, 0.96);
+  background: var(--cl-bg);
 }
 
 .site-header__inner {
@@ -197,7 +197,10 @@ const goToLogin = () => {
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: none;
+  transition:
+    background-color var(--cl-duration-fast) var(--cl-ease),
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .site-nav__item:hover {
@@ -240,8 +243,8 @@ const goToLogin = () => {
   font-weight: 600;
   cursor: pointer;
   transition:
-    background-color var(--cl-duration) var(--cl-ease),
-    border-color var(--cl-duration) var(--cl-ease);
+    background-color var(--cl-duration-fast) var(--cl-ease),
+    border-color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .header-login:hover {
@@ -275,7 +278,7 @@ const goToLogin = () => {
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 768px) {
   .site-header__inner {
     width: calc(100% - 24px);
   }
@@ -356,7 +359,10 @@ const goToLogin = () => {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: none;
+  transition:
+    background-color var(--cl-duration-fast) var(--cl-ease),
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .drawer-nav__item:hover {

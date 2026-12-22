@@ -60,7 +60,6 @@ const handleClose = () => {
         </svg>
       </div>
       <span class="success-kicker">Deploy / Complete</span>
-      <h3>网站部署成功</h3>
       <p>你的网站已经成功部署，可以通过以下链接访问：</p>
       <div class="deploy-url">
         <SketchInput :value="deployUrl" readonly aria-label="部署后的网站地址">
@@ -105,22 +104,15 @@ const handleClose = () => {
 }
 
 .success-kicker {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-.deploy-success h3 {
-  margin: 6px 0 10px;
-  font-size: 23px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
 .deploy-success p {
-  margin: 0 0 22px;
+  margin: 8px 0 22px;
   color: var(--cl-muted-strong);
   font-size: 13px;
 }

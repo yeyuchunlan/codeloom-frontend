@@ -2,7 +2,6 @@
   <div id="appChatPage" :class="`mobile-view--${mobileView}`">
     <AppChatToolbar
       :app="appInfo"
-      :app-id="appId ?? ''"
       :is-owner="isOwner"
       :is-vue-project="isVueProject"
       :is-generating="isGenerating"
@@ -40,7 +39,7 @@
       </button>
     </nav>
 
-    <div class="main-content" :class="{ 'main-content--inspector-collapsed': inspectorCollapsed }">
+    <div class="main-content">
       <section class="chat-section" aria-label="AI 对话">
         <header class="pane-heading">
           <div class="pane-heading__title">
@@ -130,13 +129,15 @@
         @file-picked="onFilePicked"
       />
 
-      <button
-        v-if="!inspectorCollapsed"
-        type="button"
-        class="inspector-scrim"
-        aria-label="关闭检查器"
-        @click="toggleInspector"
-      ></button>
+      <Transition name="inspector-scrim">
+        <button
+          v-if="!inspectorCollapsed"
+          type="button"
+          class="inspector-scrim"
+          aria-label="关闭检查器"
+          @click="toggleInspector"
+        ></button>
+      </Transition>
 
       <aside
         class="inspector-section"
@@ -296,8 +297,14 @@ import AppChatToolbar from '@/components/chat/AppChatToolbar.vue'
 import AppPreviewPanel from '@/components/chat/AppPreviewPanel.vue'
 import ChatComposer from '@/components/chat/ChatComposer.vue'
 import ChatMessageItem from '@/components/chat/ChatMessageItem.vue'
-import type { ChatActionPart, ChatMessage, ChatTextPart, ChatThinkingPart } from '@/components/chat/chatTypes'
-import { historyTextToParts } from '@/utils/chatActionMarker'
+import type {
+  ChatActionState,
+  ChatActionPart,
+  ChatMessage,
+  ChatPart,
+  ChatTextPart,
+  ChatThinkingPart,
+} from '@/components/chat/chatTypes'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
@@ -421,8 +428,8 @@ const isAdmin = computed(() => {
 
 const appDetailVisible = ref(false)
 
-// 右侧检查器只承载现有应用信息、构建状态和选中元素，不新增业务数据
-const inspectorCollapsed = ref(false)
+// 右侧检查器只承载现有应用信息、构建状态和选中元素，不新增业务数据；默认收起为覆盖层
+const inspectorCollapsed = ref(true)
 
 const buildStatusLabel = computed(() => {
   switch (buildStatus.value?.status) {
@@ -464,11 +471,32 @@ const loadChatHistory = async (isLoadMore = false) => {
       if (chatHistories.length > 0) {
         const historyMessages: ChatMessage[] = chatHistories
           .map((chat, index) => {
-            const isAi = chat.messageType !== 'user'
-            const parts = historyTextToParts(chat.message || '')
-            if (isAi && chat.reasoningContent) {
-              parts.unshift({ kind: 'thinking', text: chat.reasoningContent })
-            }
+            const isAi = chat.messageType === 'ai'
+            const parts: ChatPart[] = isAi
+              ? (chat.segments ?? []).flatMap((segment): ChatPart[] => {
+                  if (segment.kind === 'thinking') {
+                    return segment.text ? [{ kind: 'thinking', text: segment.text }] : []
+                  }
+                  if (segment.kind === 'text') {
+                    return segment.text ? [{ kind: 'text', text: segment.text }] : []
+                  }
+                  if (segment.kind === 'action') {
+                    return [
+                      {
+                        kind: 'action',
+                        action: segment.action || 'other',
+                        summary: segment.summary || '',
+                        path: segment.path,
+                        size: segment.size,
+                        state: segment.state as ChatActionState,
+                        id: segment.id,
+                        name: segment.name,
+                      },
+                    ]
+                  }
+                  return []
+                })
+              : [{ kind: 'text', text: chat.message || '' }]
             return {
               key:
                 chat.id !== undefined && chat.id !== null
@@ -477,6 +505,7 @@ const loadChatHistory = async (isLoadMore = false) => {
               type: (isAi ? 'ai' : 'user') as 'user' | 'ai',
               parts,
               createTime: chat.createTime,
+              usage: isAi ? chat.turnUsage : undefined,
             }
           })
           .reverse() // 接口按新→旧返回，反转为老消息在前
@@ -778,6 +807,16 @@ interface StreamChunkPayload {
   path?: string
   size?: number
   summary?: string
+  turnId?: string
+  inputTokens?: number | null
+  outputTokens?: number | null
+  totalTokens?: number | null
+  cachedInputTokens?: number | null
+  modelCallCount?: number
+  toolCallCount?: number
+  modelName?: string
+  durationMs?: number
+  status?: 'success' | 'cancelled' | 'failed' | 'incomplete'
 }
 
 const onTabChanged = (tab: string) => {
@@ -822,7 +861,7 @@ const handleToolAction = (aiMessageIndex: number, payload: StreamChunkPayload) =
       id: payload.id,
       name: payload.name,
       action: payload.action || 'other',
-      state: payload.state,
+      state: payload.state ?? 'pending',
       path: payload.path,
       size: payload.size,
       summary: payload.summary || '',
@@ -852,11 +891,24 @@ const handleToolAction = (aiMessageIndex: number, payload: StreamChunkPayload) =
   }
 }
 
-// 写文件参数增量：代码逐字进入编辑器（仅自动跟随预览时展示）
-const handleFileStream = (payload: StreamChunkPayload) => {
+// 写文件参数增量：聊天区先展示生成进度，代码预览仍按用户当前是否跟随决定
+const handleFileStream = (aiMessageIndex: number, payload: StreamChunkPayload) => {
   const id = payload.id || ''
   const path = payload.path || ''
   if (!id || !path) return
+  const msg = messages.value[aiMessageIndex]
+  if (!msg) return
+  const existing = msg.parts.some((part) => part.kind === 'action' && part.id === id)
+  if (!existing) {
+    handleToolAction(aiMessageIndex, {
+      id,
+      name: 'writeFile',
+      action: 'write',
+      state: 'pending',
+      path,
+      summary: `正在生成文件 ${path}`,
+    })
+  }
   liveStreamIds.add(id)
   previewPanel.value?.insertTreePath(path)
   if (isAutoFollowEnabled()) {
@@ -864,17 +916,17 @@ const handleFileStream = (payload: StreamChunkPayload) => {
   }
 }
 
-// 追加深度思考（整轮合并，放在 AI 消息的最前面）
+// 连续思考分片合并；新的模型轮次重新建立思考块，保持与文字、工具的时间顺序
 const appendThinking = (aiMessageIndex: number, chunk: string) => {
   if (!chunk) return
   const msg = messages.value[aiMessageIndex]
   if (!msg) return
-  let part = msg.parts.find((item): item is ChatThinkingPart => item.kind === 'thinking')
-  if (!part) {
-    part = { kind: 'thinking', text: '' }
-    msg.parts.unshift(part)
+  const tail = msg.parts[msg.parts.length - 1]
+  if (tail?.kind === 'thinking') {
+    tail.text += chunk
+    return
   }
-  part.text += chunk
+  msg.parts.push({ kind: 'thinking', text: chunk } as ChatThinkingPart)
 }
 
 const createTyping = (aiMessageIndex: number): TypingController => {
@@ -914,17 +966,17 @@ const createTyping = (aiMessageIndex: number): TypingController => {
     rafId = null
     const msg = messages.value[aiMessageIndex]
     if (!msg || !msg.streaming || !tailPart) return
-    if (now - lastTick < 24) {
+    if (now - lastTick < 60) {
       rafId = requestAnimationFrame(tick)
       return
     }
     lastTick = now
     const backlog = fullText.length - revealed
     if (backlog > 0) {
-      // 固定节奏逐字揭示；只有积压过多/流已结束时才加速，避免整段瞬间落下
+      // 与 Markdown 渲染共用同一节拍（约 16fps）；只有积压过多/流已结束时才加速
       const step = streamEnded
-        ? (backlog > 200 ? 20 : 8)
-        : (backlog > 400 ? 4 : backlog > 120 ? 2 : 1)
+        ? (backlog > 200 ? 30 : 15)
+        : (backlog > 240 ? 8 : backlog > 60 ? 5 : 3)
       revealed = Math.min(fullText.length, revealed + step)
       tailPart.text = fullText.slice(0, revealed)
       msg.loading = false
@@ -1037,10 +1089,28 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
           return
         }
         if (payload && payload.type === 'file_stream') {
-          handleFileStream(payload)
+          handleFileStream(aiMessageIndex, payload)
           return
         }
-        typing.append(payload && payload.type === 'ai_response' ? (payload.data || '') : content)
+        if (payload && payload.type === 'turn_usage') {
+          const msg = messages.value[aiMessageIndex]
+          if (msg) {
+            msg.usage = {
+              turnId: payload.turnId,
+              inputTokens: payload.inputTokens,
+              outputTokens: payload.outputTokens,
+              totalTokens: payload.totalTokens,
+              cachedInputTokens: payload.cachedInputTokens,
+              modelCallCount: payload.modelCallCount,
+              toolCallCount: payload.toolCallCount,
+              modelName: payload.modelName,
+              durationMs: payload.durationMs,
+              status: payload.status,
+            }
+          }
+          return
+        }
+        typing.append(content)
       } catch (error) {
         console.error('解析消息失败:', error)
         streamCompleted = true
@@ -1175,6 +1245,9 @@ const stopFinally = () => {
       )
       if (!noted) {
         msg.parts.push({ kind: 'text', text: '（已停止生成）' })
+      }
+      if (msg.usage) {
+        msg.usage.status = 'cancelled'
       }
     }
   }
@@ -1517,9 +1590,6 @@ onMounted(() => {
   setupViewportSync()
   window.addEventListener('message', handleIframeMessage)
   window.addEventListener('beforeunload', handleBeforeUnload)
-  if (window.innerWidth < 1180) {
-    inspectorCollapsed.value = true
-  }
   if (messagesContainer.value && messagesEnd.value) {
     messagesEndObserver = new IntersectionObserver(
       ([entry]) => {
@@ -1588,12 +1658,8 @@ onUnmounted(() => {
   display: grid;
   min-height: 0;
   flex: 1;
-  grid-template-columns: minmax(420px, 0.86fr) minmax(480px, 1.35fr) 258px;
+  grid-template-columns: minmax(420px, 0.86fr) minmax(480px, 1.35fr);
   overflow: hidden;
-}
-
-.main-content--inspector-collapsed {
-  grid-template-columns: minmax(420px, 0.86fr) minmax(480px, 1.35fr) 0;
 }
 
 .pane-heading {
@@ -1623,9 +1689,9 @@ onUnmounted(() => {
 .pane-index {
   display: block;
   margin-bottom: 1px;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -1636,7 +1702,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .pane-state__dot {
@@ -1675,6 +1741,7 @@ onUnmounted(() => {
   min-height: 0;
   flex: 1;
   padding: 20px 18px;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -1702,15 +1769,18 @@ onUnmounted(() => {
   border: 1px dashed var(--cl-border-strong);
   border-radius: var(--cl-radius-pill);
   background: var(--cl-surface);
-  box-shadow: 0 2px 10px rgba(34, 34, 34, 0.08);
+  box-shadow: var(--cl-shadow-raised);
   color: var(--cl-muted-strong);
   font-size: 12px;
   cursor: pointer;
   transform: translateX(-50%);
+  transition:
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .scroll-latest-btn:hover {
-  border-style: solid;
+  border-color: var(--cl-ink);
   color: var(--cl-ink);
 }
 
@@ -1745,40 +1815,34 @@ onUnmounted(() => {
 }
 
 .inspector-section {
+  position: fixed;
+  z-index: 80;
+  top: var(--cl-workspace-header-height);
+  right: 0;
+  bottom: 0;
   display: flex;
+  width: min(300px, 90vw);
   min-width: 0;
   min-height: 0;
   flex-direction: column;
   border-left: 1px solid var(--cl-border);
-  background: #fbfaf7;
+  background: var(--cl-surface-muted);
+  box-shadow: var(--cl-shadow-drawer);
+  transition:
+    transform var(--cl-duration) var(--cl-ease),
+    opacity var(--cl-duration) var(--cl-ease),
+    visibility 0s;
 }
 
 .inspector-section--collapsed {
-  display: none;
-}
-
-@media (min-width: 1181px) {
-  .main-content,
-  .main-content--inspector-collapsed {
-    transition: grid-template-columns 180ms var(--cl-ease);
-  }
-
-  .inspector-section {
-    overflow: hidden;
-    transition:
-      opacity 120ms var(--cl-ease),
-      visibility 0s;
-  }
-
-  .inspector-section--collapsed {
-    display: flex;
-    border-left-width: 0;
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity 120ms var(--cl-ease),
-      visibility 0s 180ms;
-  }
+  transform: translateX(100%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform var(--cl-duration) var(--cl-ease),
+    opacity var(--cl-duration) var(--cl-ease),
+    visibility 0s var(--cl-duration);
 }
 
 .inspector-header {
@@ -1845,7 +1909,7 @@ onUnmounted(() => {
 
 .inspector-code {
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .inspector-build-message {
@@ -1853,7 +1917,7 @@ onUnmounted(() => {
   padding: 8px;
   border: 1px dashed var(--cl-border);
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -1863,7 +1927,7 @@ onUnmounted(() => {
   border: 0;
   background: transparent;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   text-decoration: underline;
   text-decoration-style: dashed;
   text-underline-offset: 3px;
@@ -1895,7 +1959,7 @@ onUnmounted(() => {
   background: var(--cl-surface);
   color: var(--cl-ink);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   overflow-wrap: anywhere;
 }
 
@@ -1909,13 +1973,13 @@ onUnmounted(() => {
   display: block;
   margin-bottom: 3px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .element-item p {
   margin: 0;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -1930,7 +1994,7 @@ onUnmounted(() => {
   background: var(--cl-surface);
   color: var(--cl-ink);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -1952,7 +2016,7 @@ onUnmounted(() => {
 .inspector-empty p {
   margin: 0;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   line-height: 1.65;
 }
 
@@ -1977,39 +2041,34 @@ onUnmounted(() => {
 .inspector-hint p {
   margin: 0;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   line-height: 1.65;
 }
 
 .inspector-scrim {
-  display: none;
+  position: fixed;
+  z-index: 75;
+  inset: var(--cl-workspace-header-height) 0 0;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: rgba(34, 34, 34, 0.28);
+  cursor: pointer;
+}
+
+.inspector-scrim-enter-active,
+.inspector-scrim-leave-active {
+  transition: opacity var(--cl-duration) var(--cl-ease);
+}
+
+.inspector-scrim-enter-from,
+.inspector-scrim-leave-to {
+  opacity: 0;
 }
 
 @media (max-width: 1180px) {
-  .main-content,
-  .main-content--inspector-collapsed {
+  .main-content {
     grid-template-columns: minmax(370px, 0.92fr) minmax(0, 1.08fr);
-  }
-
-  .inspector-section {
-    position: fixed;
-    z-index: 80;
-    top: 64px;
-    right: 0;
-    bottom: 0;
-    width: min(320px, 90vw);
-    border-left: 1px solid var(--cl-border);
-    box-shadow: -14px 0 40px rgba(34, 34, 34, 0.12);
-  }
-
-  .inspector-scrim {
-    position: fixed;
-    z-index: 75;
-    inset: 64px 0 0;
-    display: block;
-    border: 0;
-    background: rgba(34, 34, 34, 0.28);
-    cursor: pointer;
   }
 }
 
@@ -2020,8 +2079,7 @@ onUnmounted(() => {
     overflow: visible;
   }
 
-  .main-content,
-  .main-content--inspector-collapsed {
+  .main-content {
     display: block;
     flex: none;
     overflow: visible;
@@ -2041,20 +2099,6 @@ onUnmounted(() => {
   .inspector-scrim {
     z-index: 85;
     inset: 0;
-  }
-}
-
-@media (max-width: 680px) {
-  .pane-heading {
-    padding-inline: 14px;
-  }
-
-  .messages-container {
-    padding: 16px 14px;
-  }
-
-  .chat-section {
-    height: 76dvh;
   }
 }
 
@@ -2109,8 +2153,7 @@ onUnmounted(() => {
     background: var(--cl-ink);
   }
 
-  .main-content,
-  .main-content--inspector-collapsed {
+  .main-content {
     display: flex;
     flex: 1;
     overflow: hidden;

@@ -382,15 +382,15 @@ onMounted(() => {
 
 .edit-title {
   margin: 0 0 9px;
-  font-size: clamp(32px, 4vw, 46px);
+  font-size: clamp(30px, 3.6vw, 44px);
   font-weight: 700;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
 }
 
 .edit-description {
   max-width: 640px;
   margin: 0;
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-size: 14px;
 }
 
@@ -419,13 +419,13 @@ onMounted(() => {
 
 .edit-form :deep(.ant-form-item-extra) {
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .form-tip {
   margin-top: 6px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .form-pair {
@@ -439,8 +439,8 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   margin: 3px 0 22px;
-  color: var(--cl-muted);
-  font-size: 10px;
+  color: var(--cl-muted-strong);
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -472,7 +472,7 @@ onMounted(() => {
   max-width: 220px;
   padding-bottom: 4px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .edit-actions {
@@ -526,7 +526,7 @@ onMounted(() => {
 
 .mono-value {
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .muted-value {
@@ -540,9 +540,9 @@ onMounted(() => {
 }
 
 .aside-note span {
-  color: var(--cl-muted);
+  color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
   letter-spacing: 0.08em;
 }
 
@@ -564,7 +564,7 @@ onMounted(() => {
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 768px) {
   .edit-page {
     padding-block: 26px 56px;
   }

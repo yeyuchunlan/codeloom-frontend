@@ -12,19 +12,32 @@ export interface ChatThinkingPart {
 
 export interface ChatActionPart {
   kind: 'action'
-  /** 动作类型：write / modify / delete / read / list / image / search / fetch / other（illustration / logo 为旧动作，仅历史回放） */
+  /** 动作类型：write / modify / delete / read / list / image / search / fetch / other */
   action: string
   summary: string
   path?: string
   size?: number
-  /** live 消息才有；历史解析出来的为 undefined（视为已完成） */
-  state?: ChatActionState
-  /** live 消息才有，用于 pending→done 原位替换 */
+  /** 动作状态 */
+  state: ChatActionState
+  /** 用于 pending→done 原位替换 */
   id?: string
   name?: string
 }
 
 export type ChatPart = ChatTextPart | ChatThinkingPart | ChatActionPart
+
+export interface ChatTurnUsage {
+  turnId?: string
+  inputTokens?: number | string | null
+  outputTokens?: number | string | null
+  totalTokens?: number | string | null
+  cachedInputTokens?: number | string | null
+  modelCallCount?: number
+  toolCallCount?: number
+  modelName?: string
+  durationMs?: number | string
+  status?: 'success' | 'cancelled' | 'failed' | 'incomplete'
+}
 
 export interface ChatMessage {
   key: string
@@ -35,4 +48,6 @@ export interface ChatMessage {
   createTime?: string
   /** 本会话实时创建：仅用于首挂载入场动画，历史回放不置位 */
   entering?: boolean
+  /** AI 回复结束后展示的本轮实际用量 */
+  usage?: ChatTurnUsage
 }

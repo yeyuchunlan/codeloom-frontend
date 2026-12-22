@@ -575,7 +575,10 @@ onMounted(() => {
                   :key="event.id"
                   type="button"
                   class="event-item"
-                  :class="{ 'event-item--active': String(event.id) === eventIdQuery }"
+                  :class="{
+                    'event-item--active': String(event.id) === eventIdQuery,
+                    'event-item--ERROR': event.eventType === 'ERROR',
+                  }"
                   @click="openEvent(event)"
                 >
                   <div class="event-item__top">
@@ -735,7 +738,7 @@ onMounted(() => {
 .event-app-cell__id {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .event-error-count {
@@ -803,7 +806,7 @@ onMounted(() => {
 .event-app-head__main code {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .event-app-head__stats {
@@ -811,7 +814,7 @@ onMounted(() => {
   flex: none;
   gap: 14px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .event-workspace__grid {
@@ -853,7 +856,7 @@ onMounted(() => {
   gap: 8px;
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   font-weight: 400;
 }
 
@@ -873,7 +876,7 @@ onMounted(() => {
   max-width: 320px;
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -928,8 +931,8 @@ onMounted(() => {
   text-align: left;
   cursor: pointer;
   transition:
-    border-color var(--cl-duration) var(--cl-ease),
-    background-color var(--cl-duration) var(--cl-ease);
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    background-color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .event-turn-card:hover {
@@ -952,7 +955,7 @@ onMounted(() => {
 .event-turn-card__time {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .event-turn-card__preview {
@@ -971,7 +974,7 @@ onMounted(() => {
   display: flex;
   gap: 10px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .event-turn-pager {
@@ -999,7 +1002,7 @@ onMounted(() => {
   justify-content: space-between;
   margin-bottom: 6px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1024,8 +1027,8 @@ onMounted(() => {
   text-align: left;
   cursor: pointer;
   transition:
-    border-color var(--cl-duration) var(--cl-ease),
-    background-color var(--cl-duration) var(--cl-ease);
+    border-color var(--cl-duration-fast) var(--cl-ease),
+    background-color var(--cl-duration-fast) var(--cl-ease);
 }
 
 .event-item:hover,
@@ -1048,20 +1051,20 @@ onMounted(() => {
 .event-item__tool {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .event-item__seq {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 10px;
+  font-size: var(--cl-text-2xs);
 }
 
 .event-item__time {
   margin-left: auto;
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .event-item__preview {
@@ -1090,7 +1093,7 @@ onMounted(() => {
 .event-drawer-title__meta {
   color: var(--cl-muted-strong);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .event-detail-meta {
@@ -1126,7 +1129,7 @@ onMounted(() => {
   display: block;
   margin-bottom: 3px;
   color: var(--cl-muted-strong);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
 }
 
 .event-detail-block pre {
@@ -1137,13 +1140,13 @@ onMounted(() => {
   border: 1px solid var(--cl-border);
   background: var(--cl-surface);
   font-family: var(--cl-font-mono);
-  font-size: 11px;
+  font-size: var(--cl-text-2xs);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   .event-workspace__grid {
     grid-template-columns: 1fr;
   }

@@ -1,6 +1,10 @@
 :root {
   --cl-bg: #f8f7f2;
   --cl-surface: #ffffff;
+  --cl-surface-muted: #fbfaf7;
+  --cl-surface-sunken: #f3f1eb;
+  --cl-surface-band: #f2f0e9;
+  --cl-surface-code: #f5f3ed;
   --cl-ink: #222222;
   --cl-ink-strong: #181817;
   /* muted 仅用于装饰；功能性小字改用 muted-strong */
@@ -12,11 +16,14 @@
   --cl-subtle: #f0efea;
   --cl-hover: #e9e7df;
   --cl-disabled: #aaaaaa;
+  --cl-thinking-icon: #8a6a2f;
+  --cl-tool-icon: #506b78;
   --cl-danger-ink: #222222;
   --cl-overlay: rgba(34, 34, 34, 0.42);
   --cl-focus-ring: rgba(34, 34, 34, 0.18);
   --cl-shadow-soft: 0 2px 0 rgba(34, 34, 34, 0.04);
   --cl-shadow-raised: 4px 5px 0 rgba(34, 34, 34, 0.08);
+  --cl-shadow-drawer: -6px 0 0 rgba(34, 34, 34, 0.08);
   --cl-shadow-modal: 0 22px 70px rgba(34, 34, 34, 0.18);
 
   --cl-font-sans:
@@ -26,6 +33,7 @@
     'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --cl-font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 
+  --cl-text-2xs: 11px;
   --cl-text-xs: 12px;
   --cl-text-sm: 13px;
   --cl-text-base: 16px;
@@ -54,6 +62,7 @@
   --cl-line: 1px;
   --cl-line-strong: 1.5px;
   --cl-header-height: 68px;
+  --cl-workspace-header-height: 64px;
   --cl-safe-top: env(safe-area-inset-top, 0px);
   --cl-safe-bottom: env(safe-area-inset-bottom, 0px);
   --cl-sidebar-width: 224px;

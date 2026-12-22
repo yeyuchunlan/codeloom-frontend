@@ -16,6 +16,7 @@ import {
   Modal,
   Pagination,
   Popconfirm,
+  Popover,
   Select,
   Table,
   Tooltip,
@@ -33,7 +34,7 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 app.use(cssinjs.StyleProvider)
-;[ConfigProvider, DatePicker, Drawer, Dropdown, Form, Image, InputNumber, Menu, Modal, Pagination, Popconfirm, Select, Table, Tooltip].forEach(
+;[ConfigProvider, DatePicker, Drawer, Dropdown, Form, Image, InputNumber, Menu, Modal, Pagination, Popconfirm, Popover, Select, Table, Tooltip].forEach(
   (component) => app.use(component),
 )
 
