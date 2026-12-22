@@ -283,7 +283,7 @@ defineExpose({
   <div class="code-viewer">
     <div v-if="!currentPath" class="code-viewer__empty">
       <FileText aria-hidden="true" />
-      <p>生成后这里显示项目文件</p>
+      <p>从文件列表选择文件查看代码</p>
     </div>
     <template v-else>
       <div class="code-viewer__head">

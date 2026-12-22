@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Send, Square } from 'lucide-vue-next'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchTextarea from '@/components/ui/SketchTextarea.vue'
+import { useIsMobile } from '@/composables/useIsMobile'
 
 defineProps<{
   value: string
@@ -18,10 +20,12 @@ const emit = defineEmits<{
   (event: 'stop'): void
 }>()
 
+const isMobile = useIsMobile()
 const AUTO_SIZE = { minRows: 3, maxRows: 6 }
+const autoSize = computed(() => (isMobile.value ? { minRows: 1, maxRows: 5 } : AUTO_SIZE))
 
 const onKeydown = (event: KeyboardEvent) => {
-  if (event.isComposing || event.shiftKey) return
+  if (isMobile.value || event.isComposing || event.shiftKey) return
   event.preventDefault()
   emit('send')
 }
@@ -34,9 +38,9 @@ const onKeydown = (event: KeyboardEvent) => {
         <SketchTextarea
           :value="value"
           :placeholder="placeholder"
-          :rows="3"
+          :rows="isMobile ? 1 : 3"
           :maxlength="1000"
-          :auto-size="AUTO_SIZE"
+          :auto-size="autoSize"
           resize="none"
           :disabled="disabled"
           aria-label="发送给 AI 的消息"
@@ -46,10 +50,16 @@ const onKeydown = (event: KeyboardEvent) => {
         />
       </a-tooltip>
       <div class="composer-footer">
-        <span class="composer-shortcut">
+        <span v-if="!isMobile" class="composer-shortcut">
           {{ isCooling ? '正在停止上一轮…' : 'Enter 发送 / Shift+Enter 换行' }}
         </span>
-        <span class="composer-count" aria-hidden="true">{{ value.length }}/1000</span>
+        <span
+          v-if="!isMobile || value.length > 800"
+          class="composer-count"
+          aria-hidden="true"
+        >
+          {{ value.length }}/1000
+        </span>
         <div class="input-actions">
           <SketchButton
             variant="primary"
@@ -117,24 +127,64 @@ const onKeydown = (event: KeyboardEvent) => {
 
 @media (max-width: 768px) {
   .input-container {
-    padding: 10px 12px calc(12px + var(--cl-safe-bottom));
+    padding: 6px 10px calc(8px + var(--cl-safe-bottom));
+    border-top: 0;
+    background: var(--cl-bg);
   }
 
-  .composer-shortcut {
-    display: none;
+  .input-wrapper {
+    gap: 2px;
+    padding: 4px 4px 4px 10px;
+    border: 1px solid var(--cl-border);
+    border-radius: 24px;
+    background: var(--cl-surface);
+    box-shadow: 0 2px 10px rgba(34, 34, 34, 0.06);
+  }
+
+  .input-wrapper:focus-within {
+    border-color: var(--cl-ink);
+    box-shadow: 0 0 0 3px var(--cl-focus-ring);
+  }
+
+  .input-wrapper .composer-input {
+    border: 0;
+    border-radius: 20px;
+    background: transparent;
+  }
+
+  .input-wrapper .composer-input:focus-within {
+    box-shadow: none;
   }
 
   .composer-input :deep(.sketch-textarea__control) {
+    padding: 10px 8px 4px 4px;
     font-size: 16px;
+    line-height: 1.5;
+    max-height: 132px;
   }
 
   .composer-footer {
-    min-height: 44px;
+    min-height: 48px;
+    gap: 8px;
+    padding: 0 0 0 4px;
+  }
+
+  .composer-count {
+    margin-left: auto;
+    font-size: 11px;
+  }
+
+  .input-actions {
+    margin-left: auto;
   }
 
   .input-actions :deep(.sketch-button) {
+    width: 44px;
+    height: 44px;
     min-width: 44px;
     min-height: 44px;
+    padding: 0;
+    border-radius: 50%;
   }
 }
 </style>

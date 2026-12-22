@@ -1,12 +1,29 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
+import MobileTopBar from '@/components/mobile/MobileTopBar.vue'
+import { useIsMobile } from '@/composables/useIsMobile'
+
 defineProps<{
   kicker: string
   title: string
   description: string
+  mobileTitle: string
 }>()
+
+const router = useRouter()
+const isMobile = useIsMobile()
+
+const goBack = () => {
+  if (window.history.state?.back) {
+    router.back()
+    return
+  }
+  void router.push('/')
+}
 </script>
 
 <template>
+  <MobileTopBar v-if="isMobile" :title="mobileTitle" @back="goBack" />
   <div class="auth-page">
     <div class="auth-shell">
       <aside class="auth-story">
@@ -212,16 +229,21 @@ defineProps<{
 
 @media (max-width: 768px) {
   .auth-page {
-    min-height: auto;
-    padding: 20px 14px 40px;
+    min-height: calc(100dvh - 52px - var(--cl-safe-top));
+    align-items: flex-start;
+    padding: 18px 16px calc(28px + var(--cl-safe-bottom));
   }
 
   .auth-shell {
-    border-radius: var(--cl-radius-md);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
 
   .auth-story {
-    padding: 22px 20px 18px;
+    padding: 6px 4px 18px;
+    border-bottom: 0;
+    background: transparent;
   }
 
   .auth-note {
@@ -229,22 +251,29 @@ defineProps<{
   }
 
   .auth-title {
-    margin-bottom: 8px;
-    font-size: clamp(30px, 8.5vw, 40px);
+    margin: 8px 0 0;
+    font-size: 28px;
+    letter-spacing: -0.035em;
   }
 
   .auth-description {
-    font-size: 14px;
-    line-height: 1.65;
+    display: none;
   }
 
   .auth-panel {
-    padding: 22px 20px 28px;
+    padding: 20px 18px 24px;
+    border: 1px solid var(--cl-border);
+    border-radius: 18px;
+    background: var(--cl-surface);
   }
 
   .auth-panel__heading {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
     padding-bottom: 12px;
+  }
+
+  .auth-panel :deep(input) {
+    font-size: 16px;
   }
 }
 </style>

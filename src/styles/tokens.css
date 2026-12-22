@@ -62,6 +62,7 @@
   --cl-line: 1px;
   --cl-line-strong: 1.5px;
   --cl-header-height: 68px;
+  --cl-mobile-header-height: 60px;
   --cl-workspace-header-height: 64px;
   --cl-safe-top: env(safe-area-inset-top, 0px);
   --cl-safe-bottom: env(safe-area-inset-bottom, 0px);

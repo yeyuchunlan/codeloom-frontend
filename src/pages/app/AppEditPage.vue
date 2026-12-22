@@ -13,6 +13,8 @@ import { useLoginUserStore } from '@/stores/loginUser'
 import { getAppVoById, updateApp, updateAppByAdmin } from '@/api/appController'
 import { formatCodeGenType } from '@/utils/codeGenTypes'
 import { formatTime } from '@/utils/time'
+import { useIsMobile } from '@/composables/useIsMobile'
+import MobileTopBar from '@/components/mobile/MobileTopBar.vue'
 import UserInfo from '@/components/UserInfo.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
@@ -25,6 +27,7 @@ import type { FormInstance } from 'ant-design-vue'
 const route = useRoute()
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
+const isMobile = useIsMobile()
 
 const appInfo = ref<API.AppVO>()
 const loading = ref(false)
@@ -162,8 +165,9 @@ onMounted(() => {
 </script>
 
 <template>
+  <MobileTopBar v-if="isMobile" title="编辑应用" @back="goBack" />
   <div id="appEditPage" class="edit-page cl-container">
-    <header class="edit-header">
+    <header v-if="!isMobile" class="edit-header">
       <div>
         <button type="button" class="back-link" @click="goBack">
           <ArrowLeft aria-hidden="true" />
@@ -201,7 +205,7 @@ onMounted(() => {
           </a-form-item>
 
           <a-form-item
-            v-if="isAdmin"
+            v-if="isAdmin && !isMobile"
             label="应用封面"
             name="cover"
             extra="支持图片链接，建议尺寸：400 × 300"
@@ -222,7 +226,12 @@ onMounted(() => {
             </div>
           </a-form-item>
 
-          <a-form-item v-if="isAdmin" label="优先级" name="priority" extra="设置为 99 表示精选应用">
+          <a-form-item
+            v-if="isAdmin && !isMobile"
+            label="优先级"
+            name="priority"
+            extra="设置为 99 表示精选应用"
+          >
             <a-input-number
               v-model:value="formData.priority"
               :min="0"
@@ -231,11 +240,11 @@ onMounted(() => {
             />
           </a-form-item>
 
-          <div class="form-divider" aria-hidden="true">
+          <div v-if="!isMobile" class="form-divider" aria-hidden="true">
             <span>只读信息</span>
           </div>
 
-          <a-form-item label="初始提示词" name="initPrompt">
+          <a-form-item v-if="!isMobile" label="初始提示词" name="initPrompt">
             <SketchTextarea
               v-model:value="formData.initPrompt"
               :rows="4"
@@ -247,7 +256,7 @@ onMounted(() => {
             <div class="form-tip">初始提示词不可修改</div>
           </a-form-item>
 
-          <div class="form-pair">
+          <div v-if="!isMobile" class="form-pair">
             <a-form-item label="生成类型" name="codeGenType">
               <SketchInput
                 :value="formatCodeGenType(formData.codeGenType)"
@@ -287,7 +296,7 @@ onMounted(() => {
         </a-form>
       </SketchCard>
 
-      <aside class="edit-aside">
+      <aside v-if="!isMobile" class="edit-aside">
         <SketchCard title="应用信息">
           <dl class="info-list">
             <div class="info-row">
@@ -589,7 +598,22 @@ onMounted(() => {
 
 @media (max-width: 768px) {
   .edit-page {
-    padding-block: 24px 48px;
+    padding-block: 12px calc(48px + var(--cl-safe-bottom));
+  }
+
+  .edit-form :deep(input),
+  .edit-form :deep(textarea) {
+    font-size: 16px;
+  }
+
+  .edit-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .edit-actions > * {
+    width: 100%;
+    flex: none;
   }
 }
 </style>

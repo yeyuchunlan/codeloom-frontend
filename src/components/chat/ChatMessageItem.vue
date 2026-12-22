@@ -1268,8 +1268,33 @@ const showTurnUsage = computed(
 }
 
 @media (max-width: 768px) {
+  .message-item {
+    margin-bottom: 20px;
+  }
+
+  .message-avatar {
+    display: none;
+  }
+
+  .message-content {
+    font-size: 15.5px;
+    line-height: 1.7;
+  }
+
   .user-message__content {
-    max-width: 88%;
+    max-width: 86%;
+    padding: 10px 14px;
+    border-color: transparent;
+    border-radius: 18px 18px 6px 18px;
+    background: var(--cl-subtle);
+  }
+
+  .ai-message__content {
+    padding-top: 0;
+  }
+
+  .process-disclosure {
+    min-height: 40px;
   }
 
   .turn-usage__summary {

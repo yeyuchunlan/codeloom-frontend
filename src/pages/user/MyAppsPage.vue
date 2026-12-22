@@ -1,12 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { message } from 'ant-design-vue'
-import { MessageSquare, PanelsTopLeft, Pencil, Plus, Search, Trash2 } from 'lucide-vue-next'
+import { Modal, message } from 'ant-design-vue'
+import {
+  ChevronRight,
+  MessageSquare,
+  MoreHorizontal,
+  PanelsTopLeft,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-vue-next'
 import { deleteApp, listMyAppVoByPage, updateApp } from '@/api/appController'
 import { formatCodeGenType } from '@/utils/codeGenTypes'
 import { formatTime } from '@/utils/time'
 import { readQueryInt, readQueryPageSize, readQueryString } from '@/utils/query'
+import { useIsMobile } from '@/composables/useIsMobile'
+import MobileSheet from '@/components/mobile/MobileSheet.vue'
+import MobileTopBar from '@/components/mobile/MobileTopBar.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
@@ -27,12 +40,17 @@ const statusInfo = (status?: string) =>
 
 const route = useRoute()
 const router = useRouter()
+const isMobile = useIsMobile()
 
 const apps = ref<API.AppVO[]>([])
 const total = ref(0)
 const loading = ref(true)
 const error = ref(false)
 const deletingId = ref<number>()
+const mobilePage = ref(1)
+const loadMoreLoading = ref(false)
+const actionSheetOpen = ref(false)
+const actionApp = ref<API.AppVO>()
 
 const searchParams = reactive({
   pageNum: readQueryInt(route.query.pageNum, 1),
@@ -66,6 +84,7 @@ const fetchData = async () => {
     if (res.data.code === 0 && res.data.data) {
       apps.value = res.data.data.records ?? []
       total.value = Number(res.data.data.totalRow) || 0
+      mobilePage.value = 1
     } else {
       error.value = true
     }
@@ -195,13 +214,219 @@ const doDelete = async (app: API.AppVO) => {
   }
 }
 
+// ---------- 手机端 ----------
+
+const openActions = (app: API.AppVO) => {
+  actionApp.value = app
+  actionSheetOpen.value = true
+}
+
+const closeSheetThen = async (action: () => void) => {
+  actionSheetOpen.value = false
+  await nextTick()
+  action()
+}
+
+const continueActionApp = () => {
+  if (actionApp.value) continueGen(actionApp.value)
+}
+
+const renameActionApp = () => {
+  if (actionApp.value) openRename(actionApp.value)
+}
+
+const confirmDelete = (app: API.AppVO) => {
+  actionSheetOpen.value = false
+  Modal.confirm({
+    title: '删除应用',
+    content: `删除「${app.appName || '未命名应用'}」后，它的对话历史也会一并删除，且无法恢复。`,
+    okText: '删除',
+    okType: 'danger',
+    cancelText: '取消',
+    async onOk() {
+      await doDelete(app)
+    },
+  })
+}
+
+const deleteActionApp = () => {
+  if (actionApp.value) confirmDelete(actionApp.value)
+}
+
+const loadMoreApps = async () => {
+  if (loadMoreLoading.value || apps.value.length >= total.value) return
+  loadMoreLoading.value = true
+  try {
+    const nextPage = mobilePage.value + 1
+    const res = await listMyAppVoByPage({
+      pageNum: nextPage,
+      pageSize: searchParams.pageSize ?? 9,
+      appName: searchParams.appName || undefined,
+    })
+    if (res.data.code === 0 && res.data.data) {
+      const known = new Set(apps.value.map((app) => app.id))
+      const records = res.data.data.records ?? []
+      apps.value.push(...records.filter((app) => !known.has(app.id)))
+      mobilePage.value = nextPage
+      total.value = Number(res.data.data.totalRow) || total.value
+    } else {
+      message.error('加载更多失败：' + res.data.message)
+    }
+  } catch (err) {
+    console.error('加载更多失败：', err)
+    message.error('加载更多失败，请重试')
+  } finally {
+    loadMoreLoading.value = false
+  }
+}
+
 onMounted(() => {
   fetchData()
 })
 </script>
 
 <template>
-  <div id="myAppsPage" class="cl-container my-apps-page">
+  <div v-if="isMobile" id="myAppsPage" class="m-apps">
+    <MobileTopBar title="我的应用" @back="router.push('/')">
+      <RouterLink to="/" class="m-icon-btn" aria-label="新建应用">
+        <Plus aria-hidden="true" />
+      </RouterLink>
+    </MobileTopBar>
+
+    <div class="m-apps__body">
+      <form class="m-search" role="search" @submit.prevent="doSearch">
+        <Search class="m-search__icon" aria-hidden="true" />
+        <input
+          v-model="searchParams.appName"
+          type="search"
+          class="m-search__input"
+          placeholder="搜索应用名称"
+          aria-label="搜索应用名称"
+          enterkeyhint="search"
+        />
+        <button
+          v-if="searchParams.appName"
+          type="button"
+          class="m-search__clear"
+          aria-label="清除搜索"
+          @click="clearSearch"
+        >
+          <X aria-hidden="true" />
+        </button>
+      </form>
+
+      <div v-if="loading" class="m-apps__list" aria-label="正在加载我的应用">
+        <div v-for="index in 4" :key="index" class="m-app-item m-app-item--skeleton">
+          <span class="m-app-item__thumb" />
+          <span class="m-app-item__skeleton-lines"><span /><span /></span>
+        </div>
+      </div>
+
+      <SketchEmptyState
+        v-else-if="error"
+        title="我的应用加载失败"
+        description="网络或服务异常，请稍后重试。"
+      >
+        <template #actions>
+          <SketchButton variant="primary" @click="fetchData">重新加载</SketchButton>
+        </template>
+      </SketchEmptyState>
+
+      <SketchEmptyState
+        v-else-if="apps.length === 0 && searchParams.appName"
+        title="没有匹配的应用"
+        description="换个名称关键词再试一次，或清除搜索查看全部应用。"
+      >
+        <template #actions>
+          <SketchButton variant="secondary" @click="clearSearch">清除搜索</SketchButton>
+        </template>
+      </SketchEmptyState>
+
+      <SketchEmptyState
+        v-else-if="apps.length === 0"
+        title="还没有应用"
+        description="去首页描述一个想法，创建你的第一个应用。"
+      >
+        <template #actions>
+          <SketchButton variant="primary" @click="router.push('/')">去创建应用</SketchButton>
+        </template>
+      </SketchEmptyState>
+
+      <template v-else>
+        <p class="m-apps__count">共 {{ total }} 个应用</p>
+        <ul class="m-apps__list">
+          <li v-for="app in apps" :key="app.id" class="m-app-item">
+            <button type="button" class="m-app-item__main" @click="continueGen(app)">
+              <span class="m-app-item__thumb">
+                <img v-if="app.cover" :src="app.cover" alt="" loading="lazy" />
+                <PanelsTopLeft v-else aria-hidden="true" />
+              </span>
+              <span class="m-app-item__info">
+                <strong>{{ app.appName || '未命名应用' }}</strong>
+                <small>
+                  {{
+                    app.lastGenTime
+                      ? `${formatTime(app.lastGenTime, 'MM-DD HH:mm')} 更新`
+                      : '暂无生成记录'
+                  }}
+                  · {{ formatCodeGenType(app.codeGenType) }}
+                </small>
+                <span class="m-app-item__tags">
+                  <SketchTag :variant="app.deployedTime ? 'solid' : 'muted'" size="small">
+                    {{ app.deployedTime ? '已部署' : '未部署' }}
+                  </SketchTag>
+                  <SketchTag :variant="statusInfo(app.lastTurnStatus).variant" size="small">
+                    {{ statusInfo(app.lastTurnStatus).label }}
+                  </SketchTag>
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              class="m-app-item__more"
+              aria-label="更多操作"
+              @click="openActions(app)"
+            >
+              <MoreHorizontal aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
+
+        <button
+          v-if="apps.length < total"
+          type="button"
+          class="m-load-more"
+          :disabled="loadMoreLoading"
+          @click="loadMoreApps"
+        >
+          {{ loadMoreLoading ? '正在加载…' : '加载更多' }}
+        </button>
+        <p v-else class="m-list-end">已显示全部 {{ total }} 个应用</p>
+      </template>
+    </div>
+
+    <MobileSheet v-model:open="actionSheetOpen" :title="actionApp?.appName || '应用操作'">
+      <div class="m-sheet-actions">
+        <button type="button" @click="closeSheetThen(continueActionApp)">
+          <MessageSquare aria-hidden="true" />
+          <span>继续生成</span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+        <button type="button" @click="closeSheetThen(renameActionApp)">
+          <Pencil aria-hidden="true" />
+          <span>修改名称</span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+        <button type="button" @click="deleteActionApp">
+          <Trash2 aria-hidden="true" />
+          <span>删除应用</span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+      </div>
+    </MobileSheet>
+  </div>
+
+  <div v-else id="myAppsPage" class="cl-container my-apps-page">
     <header class="my-apps-header">
       <div class="my-apps-header__copy">
         <span class="cl-eyebrow">Workspace / My apps</span>
@@ -383,29 +608,29 @@ onMounted(() => {
         />
       </div>
     </template>
-
-    <a-modal
-      v-model:open="renameOpen"
-      title="修改应用名称"
-      :confirm-loading="savingRename"
-      ok-text="保存"
-      cancel-text="取消"
-      @ok="submitRename"
-    >
-      <div class="rename-form">
-        <label class="rename-field">
-          <span class="rename-field__label">应用名称</span>
-          <SketchInput
-            v-model:value="renameValue"
-            :maxlength="64"
-            show-count
-            placeholder="输入新的应用名称"
-            aria-label="应用名称"
-          />
-        </label>
-      </div>
-    </a-modal>
   </div>
+
+  <a-modal
+    v-model:open="renameOpen"
+    title="修改应用名称"
+    :confirm-loading="savingRename"
+    ok-text="保存"
+    cancel-text="取消"
+    @ok="submitRename"
+  >
+    <div class="rename-form">
+      <label class="rename-field">
+        <span class="rename-field__label">应用名称</span>
+        <SketchInput
+          v-model:value="renameValue"
+          :maxlength="64"
+          show-count
+          placeholder="输入新的应用名称"
+          aria-label="应用名称"
+        />
+      </label>
+    </div>
+  </a-modal>
 </template>
 
 <style scoped>
@@ -689,5 +914,294 @@ onMounted(() => {
   .my-app-card:hover .my-app-card__preview > img {
     transform: scale(1.025);
   }
+}
+
+.m-apps {
+  min-height: 100dvh;
+  background: var(--cl-bg);
+}
+
+.m-apps__body {
+  padding: 2px 16px calc(28px + var(--cl-safe-bottom));
+}
+
+.m-search {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 4px;
+  padding: 0 8px 0 14px;
+  border: 1px solid var(--cl-border);
+  border-radius: 24px;
+  background: var(--cl-surface);
+}
+
+.m-search:focus-within {
+  border-color: var(--cl-ink);
+  box-shadow: 0 0 0 3px var(--cl-focus-ring);
+}
+
+.m-search__icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--cl-muted-strong);
+  stroke-width: 1.8;
+}
+
+.m-search__input {
+  min-width: 0;
+  height: 46px;
+  flex: 1;
+  padding: 0 4px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--cl-ink);
+  font-family: inherit;
+  font-size: 16px;
+}
+
+.m-search__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.m-search__clear {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cl-subtle);
+  color: var(--cl-muted-strong);
+  cursor: pointer;
+}
+
+.m-search__clear svg {
+  width: 16px;
+  height: 16px;
+}
+
+.m-apps__count {
+  margin: 12px 2px 8px;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+}
+
+.m-apps__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-app-item {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--cl-border);
+  border-radius: 16px;
+  background: var(--cl-surface);
+}
+
+.m-app-item__main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--cl-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.m-app-item__main:active {
+  background: var(--cl-subtle);
+}
+
+.m-app-item__thumb {
+  display: inline-flex;
+  width: 76px;
+  height: 58px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--cl-surface-sunken);
+  color: var(--cl-border-strong);
+}
+
+.m-app-item__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.m-app-item__thumb svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.6;
+}
+
+.m-app-item__info {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.m-app-item__info strong {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-app-item__info small {
+  overflow: hidden;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-app-item__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.m-app-item__more {
+  display: inline-flex;
+  width: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--cl-border);
+  background: transparent;
+  color: var(--cl-muted-strong);
+  cursor: pointer;
+}
+
+.m-app-item__more:active {
+  background: var(--cl-subtle);
+}
+
+.m-app-item__more svg {
+  width: 20px;
+  height: 20px;
+}
+
+.m-app-item--skeleton {
+  gap: 12px;
+  padding: 10px;
+  pointer-events: none;
+}
+
+.m-app-item__skeleton-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.m-app-item__skeleton-lines span {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--cl-surface-sunken);
+}
+
+.m-app-item__skeleton-lines span:last-child {
+  width: 55%;
+}
+
+.m-load-more {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin: 14px 0 0;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-pill);
+  background: var(--cl-surface);
+  color: var(--cl-ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.m-load-more:disabled {
+  color: var(--cl-muted-strong);
+}
+
+.m-list-end {
+  margin: 16px 0 0;
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+  text-align: center;
+}
+
+.m-sheet-actions {
+  display: flex;
+  flex-direction: column;
+}
+
+.m-sheet-actions button {
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--cl-ink);
+  font-family: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.m-sheet-actions button + button {
+  border-top: 1px solid var(--cl-border);
+}
+
+.m-sheet-actions button:active {
+  background: var(--cl-subtle);
+}
+
+.m-sheet-actions button > svg:first-child {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke-width: 1.7;
+}
+
+.m-sheet-actions button span {
+  flex: 1;
+}
+
+.m-sheet-actions button > svg:last-child {
+  width: 16px;
+  height: 16px;
+  color: var(--cl-muted-strong);
 }
 </style>

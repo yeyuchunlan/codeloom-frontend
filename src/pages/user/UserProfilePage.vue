@@ -8,6 +8,8 @@ import { updatePassword, updateSelf } from '@/api/userController'
 import { listMyTurns } from '@/api/chatHistoryController'
 import { uploadAvatar } from '@/api/manual/upload'
 import { formatTime } from '@/utils/time'
+import { useIsMobile } from '@/composables/useIsMobile'
+import MobileTopBar from '@/components/mobile/MobileTopBar.vue'
 import SketchAvatar from '@/components/ui/SketchAvatar.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
@@ -21,6 +23,7 @@ const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
 const loginUserStore = useLoginUserStore()
 const router = useRouter()
+const isMobile = useIsMobile()
 
 const profileForm = reactive({
   userName: '',
@@ -206,6 +209,11 @@ const savePassword = async () => {
 </script>
 
 <template>
+  <MobileTopBar
+    v-if="isMobile"
+    title="个人中心"
+    @back="router.push('/')"
+  />
   <div id="userProfilePage" class="cl-container">
     <header class="profile-header">
       <span class="cl-eyebrow">Account / 04</span>
@@ -565,7 +573,20 @@ const savePassword = async () => {
 
 @media (max-width: 768px) {
   #userProfilePage {
-    padding-block: 24px 48px;
+    padding-block: 12px calc(48px + var(--cl-safe-bottom));
+  }
+
+  .profile-header {
+    display: none;
+  }
+
+  .profile-grid {
+    gap: 12px;
+  }
+
+  .profile-field :deep(input),
+  .profile-field :deep(textarea) {
+    font-size: 16px;
   }
 
   .avatar-row {

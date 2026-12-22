@@ -33,7 +33,7 @@ const emit = defineEmits<{
 
 const TREE_COLLAPSED_KEY = 'codeloom:file-tree-collapsed'
 
-const activeTab = ref<WorkspaceTab>('preview')
+const activeTab = defineModel<WorkspaceTab>('tab', { default: 'preview' })
 const treeCollapsed = ref(localStorage.getItem(TREE_COLLAPSED_KEY) === '1')
 const treeRef = ref<InstanceType<typeof AppFileTree>>()
 const viewerRef = ref<InstanceType<typeof AppCodeViewer>>()
@@ -48,6 +48,10 @@ const applyTab = (tab: WorkspaceTab) => {
   activeTab.value = tab
   if (tab === 'code') {
     void treeRef.value?.load()
+    const isPhone = window.matchMedia('(max-width: 768px)').matches
+    if (isPhone && treeCollapsed.value && !viewerRef.value?.currentPath) {
+      treeCollapsed.value = false
+    }
   }
 }
 
@@ -76,6 +80,9 @@ const openFile = async (path: string) => {
   treeRef.value?.expandPath(path)
   treeRef.value?.setActivePath(path)
   await viewerRef.value?.openFile(path)
+  if (window.matchMedia('(max-width: 768px)').matches) {
+    treeCollapsed.value = true
+  }
 }
 
 const openDir = async (path: string) => {
@@ -154,6 +161,8 @@ onMounted(() => {
 defineExpose({
   setTab: applyTab,
   getActiveTab,
+  toggleTree,
+  treeCollapsed,
   openFile,
   openDir,
   queuePlay,
@@ -595,15 +604,31 @@ defineExpose({
   }
 
   .preview-content {
-    padding: 6px;
+    padding: 0;
   }
 
   .preview-footer {
     display: none;
   }
 
+  .preview-pane {
+    background: var(--cl-surface);
+  }
+
+  .preview-placeholder {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .preview-iframe {
+    border: 0;
+    border-radius: 0;
+  }
+
   .code-pane {
     position: relative;
+    border: 0;
+    border-radius: 0;
   }
 
   .code-tree-scrim {
@@ -630,12 +655,17 @@ defineExpose({
   .code-pane__tree {
     position: absolute;
     z-index: 3;
-    top: 0;
+    right: 0;
     bottom: 0;
     left: 0;
-    width: min(78%, 280px);
+    width: auto;
+    max-height: min(62%, 460px);
+    border-top: 1px solid var(--cl-border);
+    border-right: 0;
+    border-radius: 16px 16px 0 0;
     background: var(--cl-surface-muted);
-    box-shadow: var(--cl-shadow-raised);
+    box-shadow: 0 -10px 34px rgba(34, 34, 34, 0.16);
+    padding-bottom: var(--cl-safe-bottom);
   }
 
   .tree-slide-enter-active,
@@ -647,7 +677,7 @@ defineExpose({
 
   .tree-slide-enter-from,
   .tree-slide-leave-to {
-    transform: translateX(-16px);
+    transform: translateY(100%);
     opacity: 0;
   }
 }

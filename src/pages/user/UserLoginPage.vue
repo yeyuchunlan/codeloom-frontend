@@ -59,6 +59,7 @@ const handleSubmit = async (values: API.UserLoginRequest) => {
     kicker="CodeLoom / Welcome back"
     title="回到你的创作现场"
     description="继续完善应用、预览生成结果，或者从一个全新的想法重新开始。"
+    mobile-title="登录"
   >
     <template #panel-title>
       <div>

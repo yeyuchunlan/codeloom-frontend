@@ -12,7 +12,7 @@ const currentYear = new Date().getFullYear()
         <span>把想法做成应用。</span>
       </div>
       <div class="site-footer__meta">
-        <span>CodeLoom / AI Application Builder</span>
+        <span class="site-footer__descriptor">CodeLoom / AI Application Builder</span>
         <span>© {{ currentYear }} CodeLoom</span>
       </div>
     </div>
@@ -58,6 +58,10 @@ const currentYear = new Date().getFullYear()
     align-items: flex-start;
     flex-direction: column;
     gap: 4px;
+  }
+
+  .site-footer__descriptor {
+    display: none;
   }
 }
 </style>

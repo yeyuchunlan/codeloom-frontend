@@ -52,6 +52,7 @@ const handleSubmit = async (values: API.UserRegisterRequest) => {
     kicker="CodeLoom / New app"
     title="给想法一个起点"
     description="创建账号，用一句话描述你想要的应用，然后和 AI 一起把它做出来。"
+    mobile-title="创建账号"
   >
     <template #panel-title>
       <div>

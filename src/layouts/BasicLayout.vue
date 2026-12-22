@@ -3,11 +3,15 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GlobalHeader from '@/components/GlobalHeader.vue'
 import GlobalFooter from '@/components/GlobalFooter.vue'
+import MobileDesktopOnly from '@/components/mobile/MobileDesktopOnly.vue'
+import { useIsMobile } from '@/composables/useIsMobile'
 
 const route = useRoute()
 const router = useRouter()
+const isMobile = useIsMobile()
 const isWorkspace = computed(() => Boolean(route.meta.workspace))
 const isAdmin = computed(() => Boolean(route.meta.admin))
+const blockedOnMobile = computed(() => isMobile.value && isAdmin.value)
 const routeLoading = ref(false)
 
 const removeBeforeEach = router.beforeEach((to, from) => {
@@ -47,7 +51,7 @@ const routeTransitionEnabled = computed(() => !isWorkspace.value && !prevWorkspa
     >
       <span />
     </div>
-    <GlobalHeader v-if="!isWorkspace" />
+    <GlobalHeader v-if="!isWorkspace && !isMobile" />
     <main
       class="app-main"
       :class="{
@@ -55,13 +59,14 @@ const routeTransitionEnabled = computed(() => !isWorkspace.value && !prevWorkspa
         'app-main--no-route-fade': !routeTransitionEnabled,
       }"
     >
-      <router-view v-slot="{ Component }">
+      <MobileDesktopOnly v-if="blockedOnMobile" @go-home="router.push('/')" />
+      <router-view v-else v-slot="{ Component }">
         <Transition name="route-fade">
           <component :is="Component" :key="route.path" />
         </Transition>
       </router-view>
     </main>
-    <GlobalFooter v-if="!isWorkspace && !isAdmin" />
+    <GlobalFooter v-if="!isWorkspace && !isAdmin && !isMobile" />
   </div>
 </template>
 

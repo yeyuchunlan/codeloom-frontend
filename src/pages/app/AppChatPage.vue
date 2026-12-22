@@ -1,45 +1,260 @@
 <template>
-  <div id="appChatPage" :class="`mobile-view--${mobileView}`">
-    <AppChatToolbar
-      :app="appInfo"
-      :is-owner="isOwner"
-      :is-vue-project="isVueProject"
-      :is-generating="isGenerating"
-      :build-status-status="buildStatus?.status"
-      :downloading="downloading"
-      :deploying="deploying"
-      :is-building="isBuilding"
-      :inspector-collapsed="inspectorCollapsed"
-      @show-detail="showAppDetail"
-      @download="downloadCode"
-      @rebuild="rebuildApp"
-      @deploy="deployApp"
-      @toggle-inspector="toggleInspector"
-    />
+  <div id="appChatPage" :class="{ 'is-mobile': isMobile }">
+    <template v-if="isMobile">
+      <header class="m-chat-bar">
+        <button type="button" class="m-chat-bar__back" aria-label="返回" @click="onMobileBack">
+          <ArrowLeft aria-hidden="true" />
+        </button>
+        <div class="m-chat-bar__title">
+          <span class="m-chat-bar__name">{{ appInfo?.appName || '应用' }}</span>
+          <span v-if="isGenerating || isBuilding" class="m-chat-bar__state">
+            <span class="m-chat-bar__dot" aria-hidden="true"></span>
+            {{ isGenerating ? '生成中' : '构建中' }}
+          </span>
+        </div>
+        <button
+          type="button"
+          class="m-chat-bar__preview"
+          :disabled="!previewUrl"
+          aria-label="查看应用预览"
+          @click="openMobileWorkspace('preview')"
+        >
+          <PanelsTopLeft aria-hidden="true" />
+          <span>预览</span>
+          <span v-if="previewUnseen" class="m-chat-bar__badge" aria-hidden="true"></span>
+        </button>
+        <button
+          type="button"
+          class="m-icon-btn"
+          aria-label="更多操作"
+          @click="mobileSheetOpen = true"
+        >
+          <MoreHorizontal aria-hidden="true" />
+        </button>
+      </header>
 
-    <nav class="mobile-view-switch" aria-label="移动端视图切换">
-      <button
-        type="button"
-        class="mobile-view-switch__btn"
-        :class="{ 'mobile-view-switch__btn--active': mobileView === 'chat' }"
-        :aria-pressed="mobileView === 'chat'"
-        @click="switchMobileView('chat')"
-      >
-        对话
-      </button>
-      <button
-        type="button"
-        class="mobile-view-switch__btn"
-        :class="{ 'mobile-view-switch__btn--active': mobileView === 'workspace' }"
-        :aria-pressed="mobileView === 'workspace'"
-        @click="switchMobileView('workspace')"
-      >
-        工作区
-        <span v-if="workspaceDot" class="mobile-view-switch__dot" aria-hidden="true"></span>
-      </button>
-    </nav>
+      <div class="m-chat">
+        <div class="messages-wrap">
+          <div
+            ref="messagesContainer"
+            class="messages-container cl-scroll"
+            aria-label="对话消息列表"
+          >
+            <div
+              v-if="!historyLoaded && loadingHistory"
+              class="chat-history-loading cl-loading-inline"
+            >
+              <SketchSpinner :size="14" label="正在加载对话历史" />
+              正在加载对话历史…
+            </div>
+            <div v-if="hasMoreHistory" class="load-more-container">
+              <SketchButton
+                variant="link"
+                size="small"
+                :loading="loadingHistory"
+                @click="loadMoreHistory"
+              >
+                加载更多历史消息
+              </SketchButton>
+            </div>
+            <div v-if="historyLoaded && messages.length === 0" class="chat-empty">
+              <SketchEmptyState
+                compact
+                title="开始描述你的应用"
+                description="描述你想生成的页面，AI 会在这里回复。"
+              />
+            </div>
+            <ChatMessageItem
+              v-for="message in messages"
+              :key="message.key"
+              :message="message"
+              :user-avatar="loginUserStore.loginUser.userAvatar"
+              :user-name="loginUserStore.loginUser.userName"
+              @open-file="onOpenFile"
+              @open-dir="onOpenDir"
+            />
+            <button
+              v-if="previewUrl && !isGenerating"
+              type="button"
+              class="m-preview-card"
+              @click="openMobileWorkspace('preview')"
+            >
+              <span class="m-preview-card__icon" aria-hidden="true">
+                <PanelsTopLeft />
+              </span>
+              <span class="m-preview-card__text">
+                <strong>查看应用预览</strong>
+                <small>最新效果已准备好</small>
+              </span>
+              <ChevronRight class="m-preview-card__arrow" aria-hidden="true" />
+            </button>
+            <div ref="messagesEnd" class="messages-end" aria-hidden="true"></div>
+          </div>
+          <Transition name="scroll-latest">
+            <button
+              v-if="showScrollLatest"
+              type="button"
+              class="scroll-latest-btn"
+              @click="scrollToBottom"
+            >
+              <ArrowDown class="scroll-latest-btn__icon" aria-hidden="true" />
+              回到最新
+            </button>
+          </Transition>
+        </div>
 
-    <div class="main-content">
+        <ChatComposer
+          v-model:value="userInput"
+          :placeholder="getInputPlaceholder()"
+          :disabled="isGenerating || coolingDown || !isOwner"
+          :is-owner="isOwner"
+          :is-generating="isGenerating"
+          :is-cooling="coolingDown"
+          @send="sendMessage"
+          @stop="stopGeneration"
+        />
+      </div>
+
+      <Transition name="m-layer">
+        <section
+          v-show="mobileLayer === 'workspace'"
+          class="m-workspace"
+          aria-label="应用工作区"
+        >
+          <header class="m-workspace__bar">
+            <button
+              type="button"
+              class="m-chat-bar__back"
+              aria-label="返回对话"
+              @click="closeMobileWorkspace"
+            >
+              <ArrowLeft aria-hidden="true" />
+            </button>
+            <div class="m-segmented" role="tablist" aria-label="工作区视图">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="mobileTab === 'preview'"
+                :class="{ 'is-active': mobileTab === 'preview' }"
+                @click="previewPanel?.setTab('preview')"
+              >
+                预览
+              </button>
+              <button
+                v-if="isOwner || isAdmin"
+                type="button"
+                role="tab"
+                :aria-selected="mobileTab === 'code'"
+                :class="{ 'is-active': mobileTab === 'code' }"
+                @click="previewPanel?.setTab('code')"
+              >
+                代码
+              </button>
+            </div>
+            <div class="m-workspace__actions">
+              <button
+                v-if="mobileTab === 'code' && (isOwner || isAdmin)"
+                type="button"
+                class="m-icon-btn"
+                aria-label="文件列表"
+                @click="previewPanel?.toggleTree()"
+              >
+                <FolderTree aria-hidden="true" />
+              </button>
+              <button
+                v-if="mobileTab === 'preview'"
+                type="button"
+                class="m-icon-btn"
+                aria-label="在浏览器打开预览"
+                :disabled="!previewUrl"
+                @click="openInNewTab"
+              >
+                <ExternalLink aria-hidden="true" />
+              </button>
+            </div>
+          </header>
+          <AppPreviewPanel
+            ref="previewPanel"
+            v-model:tab="mobileTab"
+            class="m-workspace__panel"
+            :app-id="appId ?? ''"
+            :preview-url="previewUrl"
+            :is-generating="isGenerating"
+            :is-vue-project="isVueProject"
+            :is-owner="isOwner"
+            :is-admin="isAdmin"
+            :is-edit-mode="isEditMode"
+            :build-status="buildStatus"
+            :code-gen-type="appInfo?.codeGenType"
+            :preview-updated="previewUpdated"
+            @toggle-edit="toggleEditMode"
+            @open-new="openInNewTab"
+            @iframe-load="onIframeLoad"
+            @tab-change="onTabChanged"
+            @file-picked="onFilePicked"
+          />
+        </section>
+      </Transition>
+
+      <MobileSheet v-model:open="mobileSheetOpen" :title="appInfo?.appName || '应用操作'">
+        <div class="m-sheet-list">
+          <button type="button" @click="runMobileSheetAction(showAppDetail)">
+            <Info aria-hidden="true" />
+            <span>应用详情</span>
+            <ChevronRight class="m-sheet-list__chevron" aria-hidden="true" />
+          </button>
+          <button
+            v-if="isOwner"
+            type="button"
+            :disabled="isBuilding || deploying"
+            @click="runMobileSheetAction(deployApp)"
+          >
+            <CloudUpload aria-hidden="true" />
+            <span>{{ deploying ? '正在部署…' : '部署 / 分享' }}</span>
+            <ChevronRight class="m-sheet-list__chevron" aria-hidden="true" />
+          </button>
+          <button
+            v-if="canMobileRebuild"
+            type="button"
+            @click="runMobileSheetAction(rebuildApp)"
+          >
+            <RefreshCw aria-hidden="true" />
+            <span>重新构建</span>
+            <ChevronRight class="m-sheet-list__chevron" aria-hidden="true" />
+          </button>
+          <button
+            v-if="isOwner"
+            type="button"
+            :disabled="downloading"
+            @click="runMobileSheetAction(downloadCode)"
+          >
+            <Download aria-hidden="true" />
+            <span>{{ downloading ? '正在下载…' : '下载代码' }}</span>
+            <ChevronRight class="m-sheet-list__chevron" aria-hidden="true" />
+          </button>
+        </div>
+      </MobileSheet>
+    </template>
+
+    <template v-else>
+      <AppChatToolbar
+        :app="appInfo"
+        :is-owner="isOwner"
+        :is-vue-project="isVueProject"
+        :is-generating="isGenerating"
+        :build-status-status="buildStatus?.status"
+        :downloading="downloading"
+        :deploying="deploying"
+        :is-building="isBuilding"
+        :inspector-collapsed="inspectorCollapsed"
+        @show-detail="showAppDetail"
+        @download="downloadCode"
+        @rebuild="rebuildApp"
+        @deploy="deployApp"
+        @toggle-inspector="toggleInspector"
+      />
+
+      <div class="main-content">
       <section class="chat-section" aria-label="AI 对话">
         <header class="pane-heading">
           <div class="pane-heading__title">
@@ -264,7 +479,8 @@
           </div>
         </div>
       </aside>
-    </div>
+      </div>
+    </template>
 
     <AppDetailModal
       v-model:open="appDetailVisible"
@@ -316,14 +532,31 @@ import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
 import SketchSpinner from '@/components/ui/SketchSpinner.vue'
 import SketchTag from '@/components/ui/SketchTag.vue'
+import MobileSheet from '@/components/mobile/MobileSheet.vue'
+import { useIsMobile } from '@/composables/useIsMobile'
 import { getStaticPreviewUrl } from '@/config/env'
 import { VisualEditor, type ElementInfo } from '@/utils/visualEditor'
 
-import { ArrowDown, Pencil, X } from 'lucide-vue-next'
+import {
+  ArrowDown,
+  ArrowLeft,
+  ChevronRight,
+  CloudUpload,
+  Download,
+  ExternalLink,
+  FolderTree,
+  Info,
+  MoreHorizontal,
+  PanelsTopLeft,
+  Pencil,
+  RefreshCw,
+  X,
+} from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
+const isMobile = useIsMobile()
 
 const appInfo = ref<API.AppVO>()
 const appId = ref<string | number>()
@@ -357,22 +590,52 @@ const previewUpdated = ref(false)
 let pendingPreviewRefresh = false
 let previewUpdatedTimer: number | null = null
 
-// 移动端视图切换与软键盘高度同步
-const mobileView = ref<'chat' | 'workspace'>('chat')
-const workspaceDot = ref(false)
+// 移动端：对话为主屏，预览/代码为全屏层
+const mobileLayer = ref<'workspace' | null>(null)
+const mobileTab = ref<'preview' | 'code'>('preview')
+const mobileSheetOpen = ref(false)
+const previewUnseen = ref(false)
 let viewportCleanup: (() => void) | null = null
 
-const switchMobileView = (view: 'chat' | 'workspace') => {
-  mobileView.value = view
-  if (view === 'workspace') {
-    workspaceDot.value = false
-  }
+const openMobileWorkspace = (tab: 'preview' | 'code' = 'preview') => {
+  previewUnseen.value = false
+  mobileSheetOpen.value = false
+  mobileTab.value = tab
+  mobileLayer.value = 'workspace'
+  void nextTick(() => previewPanel.value?.setTab(tab))
 }
 
-// 对话视图下出现新预览时，在工作区按钮上给出提示
+const closeMobileWorkspace = () => {
+  mobileLayer.value = null
+}
+
+const onMobileBack = () => {
+  if (window.history.state?.back) {
+    router.back()
+    return
+  }
+  void router.push('/')
+}
+
+const runMobileSheetAction = async (action: () => void | Promise<void>) => {
+  mobileSheetOpen.value = false
+  await nextTick()
+  void action()
+}
+
+const canMobileRebuild = computed(
+  () =>
+    isOwner.value &&
+    isVueProject.value &&
+    !isGenerating.value &&
+    ['failed', 'not_built'].includes(buildStatus.value?.status || ''),
+)
+
+// 预览层关闭时出现新预览，在顶栏按钮上给出提示
 watch(previewUrl, (url, prev) => {
-  if (url && url !== prev && mobileView.value === 'chat') {
-    workspaceDot.value = true
+  if (!isMobile.value || mobileLayer.value === 'workspace') return
+  if (url && url !== prev && historyLoaded.value) {
+    previewUnseen.value = true
   }
 })
 
@@ -571,6 +834,10 @@ const fetchAppInfo = async (scrollToLatest = true) => {
       // 如果有至少2条对话记录，展示对应的网站
       if (messages.value.length >= 2) {
         updatePreview()
+        if (scrollToLatest) {
+          await nextTick()
+          scrollToBottom()
+        }
       }
       // Vue 项目加载构建状态，构建中会自动订阅 SSE
       if (isVueProject.value) {
@@ -765,6 +1032,7 @@ const toTimestampOrNull = (value: unknown): number | null => {
 }
 
 const registerSwitchIntent = () => {
+  if (isMobile.value) return
   if (!(isOwner.value || isAdmin.value)) return
   if (userPickedTab) return
   if (previewPanel.value?.getActiveTab() !== 'code') return
@@ -840,13 +1108,13 @@ const onFilePicked = () => {
 
 const onOpenFile = (path: string) => {
   userPickedTab = true
-  switchMobileView('workspace')
+  if (isMobile.value) openMobileWorkspace('code')
   void previewPanel.value?.openFile(path)
 }
 
 const onOpenDir = (path: string) => {
   userPickedTab = true
-  switchMobileView('workspace')
+  if (isMobile.value) openMobileWorkspace('code')
   void previewPanel.value?.openDir(path)
 }
 
@@ -1593,20 +1861,38 @@ const handleIframeMessage = (event: MessageEvent) => {
   visualEditor.handleIframeMessage(event)
 }
 
+const disconnectMessagesObserver = () => {
+  messagesEndObserver?.disconnect()
+  messagesEndObserver = null
+}
+
+const observeMessagesEnd = () => {
+  disconnectMessagesObserver()
+  const container = messagesContainer.value
+  const end = messagesEnd.value
+  if (!container || !end) return
+  messagesEndObserver = new IntersectionObserver(
+    ([entry]) => {
+      atMessagesBottom.value = entry.isIntersecting
+    },
+    { root: container, rootMargin: '0px 0px 48px 0px' },
+  )
+  messagesEndObserver.observe(end)
+}
+
+watch(isMobile, async () => {
+  atMessagesBottom.value = true
+  await nextTick()
+  observeMessagesEnd()
+  if (messages.value.length > 0) scrollToBottom()
+})
+
 onMounted(() => {
   fetchAppInfo()
   setupViewportSync()
   window.addEventListener('message', handleIframeMessage)
   window.addEventListener('beforeunload', handleBeforeUnload)
-  if (messagesContainer.value && messagesEnd.value) {
-    messagesEndObserver = new IntersectionObserver(
-      ([entry]) => {
-        atMessagesBottom.value = entry.isIntersecting
-      },
-      { root: messagesContainer.value, rootMargin: '0px 0px 48px 0px' },
-    )
-    messagesEndObserver.observe(messagesEnd.value)
-  }
+  observeMessagesEnd()
 })
 
 // 生成期间禁止离开：切走会断开 SSE，后端随之取消流、AI 回复不落库，故拦截应用内跳转
@@ -1639,8 +1925,7 @@ onUnmounted(() => {
   activeTyping?.stop()
   activeTyping = null
   previewPanel.value?.cancelViewerAutoPlay()
-  messagesEndObserver?.disconnect()
-  messagesEndObserver = null
+  disconnectMessagesObserver()
   if (previewUpdatedTimer !== null) {
     clearTimeout(previewUpdatedTimer)
     previewUpdatedTimer = null
@@ -2119,107 +2404,333 @@ onUnmounted(() => {
   }
 }
 
-/* 移动端：一个屏幕一个视图 */
-.mobile-view-switch {
+/* 手机端：对话为主屏，预览/代码为全屏层 */
+#appChatPage.is-mobile {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--cl-bg);
+}
+
+.m-chat-bar,
+.m-workspace__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: calc(6px + var(--cl-safe-top)) 8px 6px 6px;
+  border-bottom: 1px solid var(--cl-border);
+  background: var(--cl-bg);
+}
+
+.m-chat-bar__back {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cl-ink);
+  cursor: pointer;
+}
+
+.m-chat-bar__back:active {
+  background: var(--cl-hover);
+}
+
+.m-chat-bar__back svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.8;
+}
+
+.m-chat-bar__title {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 2px;
+}
+
+.m-chat-bar__name {
+  overflow: hidden;
+  color: var(--cl-ink);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-chat-bar__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--cl-muted-strong);
+  font-size: 11px;
+}
+
+.m-chat-bar__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cl-ink);
+  animation: pane-pulse 1.4s ease-in-out infinite;
+}
+
+.m-chat-bar__preview {
+  position: relative;
+  display: inline-flex;
+  height: 40px;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-pill);
+  background: var(--cl-surface);
+  color: var(--cl-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.m-chat-bar__preview:disabled {
+  color: var(--cl-disabled);
+  cursor: default;
+}
+
+.m-chat-bar__preview svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.7;
+}
+
+.m-chat-bar__badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--cl-surface);
+  border-radius: 50%;
+  background: var(--cl-ink);
+  box-sizing: content-box;
+}
+
+.m-chat {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.m-chat .messages-container {
+  padding: 16px 14px 8px;
+  overscroll-behavior: contain;
+}
+
+.m-preview-card {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--cl-border);
+  border-radius: 16px;
+  background: var(--cl-surface);
+  color: var(--cl-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(34, 34, 34, 0.05);
+}
+
+.m-preview-card:active {
+  background: var(--cl-subtle);
+}
+
+.m-preview-card__icon {
+  display: inline-flex;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--cl-surface-sunken);
+}
+
+.m-preview-card__icon svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.7;
+}
+
+.m-preview-card__text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.m-preview-card__text strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.m-preview-card__text small {
+  color: var(--cl-muted-strong);
+  font-size: 12px;
+}
+
+.m-preview-card__arrow {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--cl-muted-strong);
+}
+
+.m-workspace {
+  position: fixed;
+  z-index: 200;
+  inset: 0;
+  display: flex;
+  height: var(--cl-vv-height, 100dvh);
+  flex-direction: column;
+  background: var(--cl-surface);
+}
+
+.m-workspace__bar {
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.m-workspace__actions {
+  display: flex;
+  min-width: 44px;
+  flex: none;
+  justify-content: flex-end;
+}
+
+.m-segmented {
+  display: inline-flex;
+  flex: none;
+  margin: 0 auto;
+  padding: 3px;
+  border-radius: var(--cl-radius-pill);
+  background: var(--cl-subtle);
+}
+
+.m-segmented button {
+  min-height: 36px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--cl-radius-pill);
+  background: transparent;
+  color: var(--cl-muted-strong);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.m-segmented button.is-active {
+  background: var(--cl-surface);
+  color: var(--cl-ink);
+  box-shadow: var(--cl-shadow-soft);
+}
+
+.m-workspace__panel {
+  min-height: 0;
+  flex: 1;
+}
+
+.m-workspace__panel :deep(.pane-heading),
+.m-workspace__panel :deep(.preview-footer) {
   display: none;
 }
 
-@media (max-width: 768px) {
-  #appChatPage {
-    height: var(--cl-vv-height, 100dvh);
-    min-height: 0;
-    overflow: hidden;
+.m-layer-enter-active,
+.m-layer-leave-active {
+  transition:
+    transform 280ms var(--cl-ease-out),
+    opacity 200ms var(--cl-ease);
+}
+
+.m-layer-enter-from,
+.m-layer-leave-to {
+  transform: translateY(24px);
+  opacity: 0;
+}
+
+.m-sheet-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.m-sheet-list button {
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--cl-ink);
+  font-family: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.m-sheet-list button + button {
+  border-top: 1px solid var(--cl-border);
+}
+
+.m-sheet-list button:active {
+  background: var(--cl-subtle);
+}
+
+.m-sheet-list button:disabled {
+  color: var(--cl-disabled);
+  cursor: default;
+}
+
+.m-sheet-list button > svg:first-child {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke-width: 1.7;
+}
+
+.m-sheet-list button span {
+  flex: 1;
+}
+
+.m-sheet-list__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--cl-muted-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-chat-bar__dot {
+    animation: none;
   }
 
-  .mobile-view-switch {
-    display: flex;
-    flex: none;
-    gap: 2px;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--cl-border);
-    background: var(--cl-surface);
-  }
-
-  .mobile-view-switch__btn {
-    display: inline-flex;
-    min-height: 44px;
-    flex: 1;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    border: 1px solid transparent;
-    border-radius: var(--cl-radius-sm);
-    background: transparent;
-    color: var(--cl-muted-strong);
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .mobile-view-switch__btn--active {
-    border-color: var(--cl-border);
-    background: var(--cl-subtle);
-    color: var(--cl-ink);
-  }
-
-  .mobile-view-switch__dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--cl-ink);
-  }
-
-  .main-content {
-    display: flex;
-    flex: 1;
-    overflow: hidden;
-  }
-
-  .chat-section {
-    height: auto;
-    min-height: 0;
-    flex: 1;
-    border-right: 0;
-    border-bottom: 0;
-  }
-
-  .mobile-view--chat :deep(.preview-section) {
-    display: none;
-  }
-
-  .mobile-view--workspace .chat-section {
-    display: none;
-  }
-
-  .chat-section .pane-heading {
-    display: none;
-  }
-
-  .messages-container {
-    padding: 14px 12px;
-  }
-
-  .inspector-section {
-    top: 0;
-    right: 0;
-    left: 0;
-    width: 100%;
-    z-index: 100;
-    padding-top: var(--cl-safe-top);
-    padding-bottom: var(--cl-safe-bottom);
-    border-left: 0;
-    box-shadow: none;
-  }
-
-  .inspector-scrim {
-    z-index: 95;
-    inset: 0;
-  }
-
-  .inspector-header :deep(.sketch-button) {
-    min-width: 44px;
-    min-height: 44px;
+  .m-layer-enter-active,
+  .m-layer-leave-active {
+    transition: none;
   }
 }
 </style>
