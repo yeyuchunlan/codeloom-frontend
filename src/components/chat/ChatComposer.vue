@@ -20,6 +20,9 @@ const emit = defineEmits<{
   (event: 'stop'): void
 }>()
 
+const MAX_MESSAGE_LENGTH = 5000
+const MOBILE_COUNT_THRESHOLD = MAX_MESSAGE_LENGTH * 0.8
+
 const isMobile = useIsMobile()
 const AUTO_SIZE = { minRows: 3, maxRows: 6 }
 const autoSize = computed(() => (isMobile.value ? { minRows: 1, maxRows: 5 } : AUTO_SIZE))
@@ -39,7 +42,7 @@ const onKeydown = (event: KeyboardEvent) => {
           :value="value"
           :placeholder="placeholder"
           :rows="isMobile ? 1 : 3"
-          :maxlength="1000"
+          :maxlength="MAX_MESSAGE_LENGTH"
           :auto-size="autoSize"
           resize="none"
           :disabled="disabled"
@@ -54,11 +57,11 @@ const onKeydown = (event: KeyboardEvent) => {
           {{ isCooling ? '正在停止上一轮…' : 'Enter 发送 / Shift+Enter 换行' }}
         </span>
         <span
-          v-if="!isMobile || value.length > 800"
+          v-if="!isMobile || value.length > MOBILE_COUNT_THRESHOLD"
           class="composer-count"
           aria-hidden="true"
         >
-          {{ value.length }}/1000
+          {{ value.length }}/{{ MAX_MESSAGE_LENGTH }}
         </span>
         <div class="input-actions">
           <SketchButton

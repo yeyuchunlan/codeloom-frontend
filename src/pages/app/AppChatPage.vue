@@ -1079,7 +1079,7 @@ interface StreamChunkPayload {
   id?: string
   name?: string
   action?: string
-  state?: 'pending' | 'done'
+  state?: 'pending' | 'done' | 'failed'
   path?: string
   size?: number
   summary?: string

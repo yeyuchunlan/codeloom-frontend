@@ -38,6 +38,8 @@ const router = useRouter()
 const loginUserStore = useLoginUserStore()
 const isMobile = useIsMobile()
 
+const PROMPT_MAX_LENGTH = 5000
+
 const userPrompt = ref('')
 const creating = ref(false)
 const navOpen = ref(false)
@@ -350,7 +352,7 @@ onMounted(() => {
                 id="app-prompt"
                 v-model:value="userPrompt"
                 :rows="1"
-                :maxlength="1000"
+                :maxlength="PROMPT_MAX_LENGTH"
                 :auto-size="MOBILE_COMPOSER_AUTO_SIZE"
                 resize="none"
                 placeholder="例如：一个安静的个人博客…"
@@ -358,7 +360,7 @@ onMounted(() => {
                 aria-label="描述你想创建的应用"
               />
               <div class="m-prompt__bar">
-                <span class="m-prompt__count">{{ userPrompt.length }}/1000</span>
+                <span class="m-prompt__count">{{ userPrompt.length }}/{{ PROMPT_MAX_LENGTH }}</span>
                 <button
                   type="button"
                   class="m-prompt__send"
@@ -685,7 +687,7 @@ onMounted(() => {
             id="app-prompt"
             v-model:value="userPrompt"
             :rows="4"
-            :maxlength="1000"
+            :maxlength="PROMPT_MAX_LENGTH"
             :auto-size="COMPOSER_AUTO_SIZE"
             resize="none"
             placeholder="例如：创建一个简洁的个人博客网站，包含文章列表、详情页和关于我……"
@@ -699,7 +701,9 @@ onMounted(() => {
               AI 已准备就绪
             </span>
             <div class="composer__actions">
-              <span class="composer__count" aria-hidden="true">{{ userPrompt.length }}/1000</span>
+              <span class="composer__count" aria-hidden="true">
+                {{ userPrompt.length }}/{{ PROMPT_MAX_LENGTH }}
+              </span>
               <SketchButton
                 variant="primary"
                 size="large"

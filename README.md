@@ -72,13 +72,23 @@ src/
 
 | 变量 | 说明 |
 | --- | --- |
-| `VITE_DEPLOY_DOMAIN` | 生成应用的部署域名，部署链接由 `域名/{deployKey}` 拼出 |
 | `VITE_API_BASE_URL` | 后端接口地址，开发环境走 Vite 代理 `/api` |
 | `VITE_STATIC_BASE_URL` | 生成产物预览地址，需与主站同源，可视化编辑才能注入脚本 |
+| `VITE_DEPLOY_DOMAIN` | 生成应用的部署域名前缀，部署链接由 `{VITE_DEPLOY_DOMAIN}/{deployKey}` 拼出 |
 
 开发环境通过 `vite.config.ts` 将 `/api` 代理到 `http://127.0.0.1:8123`。
 
+`VITE_DEPLOY_DOMAIN` 不写死在 `.env.production` 里，构建时传入（生产环境填最终对外地址加 `/s`）：
+
+```sh
+VITE_DEPLOY_DOMAIN=https://your-domain.com/s npm run build
+```
+
+Windows PowerShell 先执行 `$env:VITE_DEPLOY_DOMAIN='https://your-domain.com/s'` 再 `npm run build`。
+
 ## 快速开始
+
+需要 Node.js 20.19+ 或 22.12+。
 
 ```sh
 npm install
@@ -92,6 +102,12 @@ npm run build      # 类型检查 + 生产构建
 npm run lint       # ESLint
 npm run openapi2ts # 根据后端 /api/v3/api-docs 重新生成接口代码
 ```
+
+## 部署
+
+前端是纯静态产物，不需要 Docker：需要 Node.js 20.19+ 或 22.12+ 与 Nginx，`npm ci` 后带 `VITE_DEPLOY_DOMAIN` 执行 `npm run build`，把 `dist/` 里的内容放到 Nginx 站点目录，Nginx 配置参考本仓库的 `nginx.conf`（反代 `/api`、SSE 不缓冲、`/s/` 生成产物），并按实际环境修改 `root`、`server_name` 与 `/s/` 的 `alias`。
+
+后端（MySQL、Redis、后端服务）用后端仓库的 `deploy/docker-compose.yml` 启动，完整步骤见 `CodeLoom-backend/README.md` 的“部署”章节。
 
 ## 注意事项
 

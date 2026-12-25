@@ -12,6 +12,7 @@ import {
   Link,
   Pencil,
   Search,
+  Sparkles,
   Trash2,
   TriangleAlert,
   Wrench,
@@ -53,12 +54,16 @@ const ACTION_ICONS: Record<string, unknown> = {
   read: FileText,
   list: FolderOpen,
   image: ImageIcon,
+  generate: Sparkles,
   search: Search,
   fetch: Link,
   other: Wrench,
 }
 
-const iconFor = (part: ChatActionPart) => ACTION_ICONS[part.action] || Wrench
+const actionTypeFor = (part: ChatActionPart) =>
+  part.name === 'generateImage' ? 'generate' : part.action
+
+const iconFor = (part: ChatActionPart) => ACTION_ICONS[actionTypeFor(part)] || Wrench
 
 const ACTION_LABELS: Record<string, string> = {
   write: '写入文件',
@@ -67,13 +72,14 @@ const ACTION_LABELS: Record<string, string> = {
   read: '读取文件',
   list: '查看目录',
   image: '搜索图片',
+  generate: '生成图片',
   search: '搜索文件',
   fetch: '读取网页',
   other: '工具操作',
 }
 
 const actionLabelFor = (part: ChatActionPart) =>
-  ACTION_LABELS[part.action] || part.name || '工具操作'
+  ACTION_LABELS[actionTypeFor(part)] || part.name || '工具操作'
 
 const actionStateLabel = (state: ChatActionPart['state']) => {
   if (state === 'pending') return '执行中'
@@ -109,7 +115,7 @@ const countActions = (parts: ChatActionPart[], actions: string[]) => {
   const paths = new Set<string>()
   let pathless = 0
   for (const part of parts) {
-    if (!actions.includes(part.action)) continue
+    if (!actions.includes(actionTypeFor(part))) continue
     if (part.path) {
       paths.add(part.path)
     } else {
@@ -141,6 +147,9 @@ const summarizeActionParts = (parts: ChatActionPart[]) => {
 
   const imageCount = countActions(parts, ['image'])
   if (imageCount > 0) summaries.push(`搜索图片 ${imageCount} 次`)
+
+  const generateCount = countActions(parts, ['generate'])
+  if (generateCount > 0) summaries.push(`生成 ${generateCount} 张图片`)
 
   const fetchCount = countActions(parts, ['fetch'])
   if (fetchCount > 0) summaries.push(`读取 ${fetchCount} 个网页`)
