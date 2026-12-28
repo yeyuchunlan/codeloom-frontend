@@ -110,17 +110,16 @@
           :is-owner="isOwner"
           :is-generating="isGenerating"
           :is-cooling="coolingDown"
+          :images="chatImages"
           @send="sendMessage"
           @stop="stopGeneration"
+          @upload-images="handleUploadImages"
+          @remove-image="removeImage"
         />
       </div>
 
       <Transition name="m-layer">
-        <section
-          v-show="mobileLayer === 'workspace'"
-          class="m-workspace"
-          aria-label="应用工作区"
-        >
+        <section v-show="mobileLayer === 'workspace'" class="m-workspace" aria-label="应用工作区">
           <header class="m-workspace__bar">
             <button
               type="button"
@@ -213,11 +212,7 @@
             <span>{{ deploying ? '正在部署…' : '部署 / 分享' }}</span>
             <ChevronRight class="m-sheet-list__chevron" aria-hidden="true" />
           </button>
-          <button
-            v-if="canMobileRebuild"
-            type="button"
-            @click="runMobileSheetAction(rebuildApp)"
-          >
+          <button v-if="canMobileRebuild" type="button" @click="runMobileSheetAction(rebuildApp)">
             <RefreshCw aria-hidden="true" />
             <span>重新构建</span>
             <ChevronRight class="m-sheet-list__chevron" aria-hidden="true" />
@@ -255,230 +250,249 @@
       />
 
       <div class="main-content">
-      <section class="chat-section" aria-label="AI 对话">
-        <header class="pane-heading">
-          <div class="pane-heading__title">
-            <span class="pane-index">01 / Conversation</span>
-            <h2>AI 助手</h2>
-          </div>
-          <span class="pane-state" :class="{ 'pane-state--active': isGenerating }">
-            <span class="pane-state__dot" aria-hidden="true"></span>
-            {{ isGenerating ? '生成中' : '就绪' }}
-          </span>
-        </header>
+        <section class="chat-section" aria-label="AI 对话">
+          <header class="pane-heading">
+            <div class="pane-heading__title">
+              <span class="pane-index">01 / Conversation</span>
+              <h2>AI 助手</h2>
+            </div>
+            <span class="pane-state" :class="{ 'pane-state--active': isGenerating }">
+              <span class="pane-state__dot" aria-hidden="true"></span>
+              {{ isGenerating ? '生成中' : '就绪' }}
+            </span>
+          </header>
 
-        <div class="messages-wrap">
-          <div
-            ref="messagesContainer"
-            class="messages-container cl-scroll"
-            aria-label="对话消息列表"
-          >
+          <div class="messages-wrap">
             <div
-              v-if="!historyLoaded && loadingHistory"
-              class="chat-history-loading cl-loading-inline"
+              ref="messagesContainer"
+              class="messages-container cl-scroll"
+              aria-label="对话消息列表"
             >
-              <SketchSpinner :size="14" label="正在加载对话历史" />
-              正在加载对话历史…
-            </div>
-            <div v-if="hasMoreHistory" class="load-more-container">
-              <SketchButton
-                variant="link"
-                size="small"
-                :loading="loadingHistory"
-                @click="loadMoreHistory"
+              <div
+                v-if="!historyLoaded && loadingHistory"
+                class="chat-history-loading cl-loading-inline"
               >
-                加载更多历史消息
-              </SketchButton>
-            </div>
-            <div v-if="historyLoaded && messages.length === 0" class="chat-empty">
-              <SketchEmptyState
-                compact
-                title="开始描述你的应用"
-                description="描述你想生成的页面，AI 会在这里回复。"
+                <SketchSpinner :size="14" label="正在加载对话历史" />
+                正在加载对话历史…
+              </div>
+              <div v-if="hasMoreHistory" class="load-more-container">
+                <SketchButton
+                  variant="link"
+                  size="small"
+                  :loading="loadingHistory"
+                  @click="loadMoreHistory"
+                >
+                  加载更多历史消息
+                </SketchButton>
+              </div>
+              <div v-if="historyLoaded && messages.length === 0" class="chat-empty">
+                <SketchEmptyState
+                  compact
+                  title="开始描述你的应用"
+                  description="描述你想生成的页面，AI 会在这里回复。"
+                />
+              </div>
+              <ChatMessageItem
+                v-for="message in messages"
+                :key="message.key"
+                :message="message"
+                :user-avatar="loginUserStore.loginUser.userAvatar"
+                :user-name="loginUserStore.loginUser.userName"
+                @open-file="onOpenFile"
+                @open-dir="onOpenDir"
               />
+              <div ref="messagesEnd" class="messages-end" aria-hidden="true"></div>
             </div>
-            <ChatMessageItem
-              v-for="message in messages"
-              :key="message.key"
-              :message="message"
-              :user-avatar="loginUserStore.loginUser.userAvatar"
-              :user-name="loginUserStore.loginUser.userName"
-              @open-file="onOpenFile"
-              @open-dir="onOpenDir"
-            />
-            <div ref="messagesEnd" class="messages-end" aria-hidden="true"></div>
-          </div>
-          <Transition name="scroll-latest">
-            <button
-              v-if="showScrollLatest"
-              type="button"
-              class="scroll-latest-btn"
-              @click="scrollToBottom"
-            >
-              <ArrowDown class="scroll-latest-btn__icon" aria-hidden="true" />
-              回到最新
-            </button>
-          </Transition>
-        </div>
-
-        <ChatComposer
-          v-model:value="userInput"
-          :placeholder="getInputPlaceholder()"
-          :disabled="isGenerating || coolingDown || !isOwner"
-          :is-owner="isOwner"
-          :is-generating="isGenerating"
-          :is-cooling="coolingDown"
-          @send="sendMessage"
-          @stop="stopGeneration"
-        />
-      </section>
-      <AppPreviewPanel
-        ref="previewPanel"
-        :app-id="appId ?? ''"
-        :preview-url="previewUrl"
-        :is-generating="isGenerating"
-        :is-vue-project="isVueProject"
-        :is-owner="isOwner"
-        :is-admin="isAdmin"
-        :is-edit-mode="isEditMode"
-        :build-status="buildStatus"
-        :code-gen-type="appInfo?.codeGenType"
-        :preview-updated="previewUpdated"
-        @toggle-edit="toggleEditMode"
-        @open-new="openInNewTab"
-        @iframe-load="onIframeLoad"
-        @tab-change="onTabChanged"
-        @file-picked="onFilePicked"
-      />
-
-      <Transition name="inspector-scrim">
-        <button
-          v-if="!inspectorCollapsed"
-          type="button"
-          class="inspector-scrim"
-          aria-label="关闭检查器"
-          @click="toggleInspector"
-        ></button>
-      </Transition>
-
-      <aside
-        class="inspector-section"
-        :class="{ 'inspector-section--collapsed': inspectorCollapsed }"
-        :inert="inspectorCollapsed"
-        aria-label="应用检查器"
-      >
-        <header class="inspector-header">
-          <div>
-            <span class="pane-index">03 / Inspector</span>
-            <h2>检查器</h2>
-          </div>
-          <SketchButton
-            variant="ghost"
-            size="small"
-            icon-only
-            aria-label="收起检查器"
-            @click="toggleInspector"
-          >
-            <template #icon>
-              <X />
-            </template>
-          </SketchButton>
-        </header>
-
-        <div class="inspector-scroll cl-scroll">
-          <section class="inspector-group">
-            <h3 class="inspector-group__title">应用信息</h3>
-            <dl class="inspector-meta">
-              <div>
-                <dt>应用</dt>
-                <dd>{{ appInfo?.appName || '未命名应用' }}</dd>
-              </div>
-              <div>
-                <dt>应用 ID</dt>
-                <dd class="inspector-code">{{ appId || '—' }}</dd>
-              </div>
-              <div>
-                <dt>创建者</dt>
-                <dd>{{ appInfo?.user?.userName || '未知用户' }}</dd>
-              </div>
-              <div>
-                <dt>构建</dt>
-                <dd>
-                  <SketchTag
-                    :variant="buildStatus?.status === 'failed' ? 'solid' : 'dashed'"
-                    size="small"
-                  >
-                    {{ isVueProject ? buildStatusLabel : '静态站点' }}
-                  </SketchTag>
-                </dd>
-              </div>
-            </dl>
-            <p v-if="buildStatus?.message" class="inspector-build-message">
-              {{ buildStatus.message }}
-            </p>
-          </section>
-
-          <section class="inspector-group">
-            <div class="inspector-group__heading">
-              <h3 class="inspector-group__title">选中元素</h3>
+            <Transition name="scroll-latest">
               <button
-                v-if="selectedElementInfo"
+                v-if="showScrollLatest"
                 type="button"
-                class="inspector-clear"
-                @click="clearSelectedElement"
+                class="scroll-latest-btn"
+                @click="scrollToBottom"
               >
-                清除
+                <ArrowDown class="scroll-latest-btn__icon" aria-hidden="true" />
+                回到最新
               </button>
-            </div>
-
-            <div v-if="selectedElementInfo" class="element-info">
-              <div class="element-tag-row">
-                <code class="element-tag">
-                  {{ selectedElementInfo.tagName.toLowerCase() }}
-                </code>
-                <code v-if="selectedElementInfo.id" class="element-id">
-                  #{{ selectedElementInfo.id }}
-                </code>
-                <code v-if="selectedElementInfo.className" class="element-class">
-                  .{{ selectedElementInfo.className.split(' ').join('.') }}
-                </code>
-              </div>
-              <div v-if="selectedElementInfo.textContent" class="element-item">
-                <span>内容</span>
-                <p>{{ selectedElementInfo.textContent }}</p>
-              </div>
-              <div v-if="selectedElementInfo.pagePath" class="element-item">
-                <span>页面路径</span>
-                <p>{{ selectedElementInfo.pagePath }}</p>
-              </div>
-              <div class="element-item">
-                <span>选择器</span>
-                <code class="element-selector-code">{{ selectedElementInfo.selector }}</code>
-              </div>
-            </div>
-
-            <div v-else class="inspector-empty">
-              <svg viewBox="0 0 100 80" fill="none" aria-hidden="true">
-                <path d="M21 24c19-2 39-1 56 1M21 33c13-1 25-1 34 0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-                <path d="m64 38-9 30 7-9 10 5-8-26Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
-                <path d="M34 58c9-1 17-.6 23 .2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="3 4" />
-              </svg>
-              <p>在预览中开启编辑模式，点选页面元素后可在这里查看选择器。</p>
-            </div>
-          </section>
-
-          <div class="inspector-hint">
-            <Pencil aria-hidden="true" />
-            <p>
-              {{
-                isOwner
-                  ? '编辑模式只会在预览中注入临时选中样式，不会修改生成应用的设计体系。'
-                  : '你不是该应用的创建者，当前只能查看应用和预览。'
-              }}
-            </p>
+            </Transition>
           </div>
-        </div>
-      </aside>
+
+          <ChatComposer
+            v-model:value="userInput"
+            :placeholder="getInputPlaceholder()"
+            :disabled="isGenerating || coolingDown || !isOwner"
+            :is-owner="isOwner"
+            :is-generating="isGenerating"
+            :is-cooling="coolingDown"
+            :images="chatImages"
+            @send="sendMessage"
+            @stop="stopGeneration"
+            @upload-images="handleUploadImages"
+            @remove-image="removeImage"
+          />
+        </section>
+        <AppPreviewPanel
+          ref="previewPanel"
+          :app-id="appId ?? ''"
+          :preview-url="previewUrl"
+          :is-generating="isGenerating"
+          :is-vue-project="isVueProject"
+          :is-owner="isOwner"
+          :is-admin="isAdmin"
+          :is-edit-mode="isEditMode"
+          :build-status="buildStatus"
+          :code-gen-type="appInfo?.codeGenType"
+          :preview-updated="previewUpdated"
+          @toggle-edit="toggleEditMode"
+          @open-new="openInNewTab"
+          @iframe-load="onIframeLoad"
+          @tab-change="onTabChanged"
+          @file-picked="onFilePicked"
+        />
+
+        <Transition name="inspector-scrim">
+          <button
+            v-if="!inspectorCollapsed"
+            type="button"
+            class="inspector-scrim"
+            aria-label="关闭检查器"
+            @click="toggleInspector"
+          ></button>
+        </Transition>
+
+        <aside
+          class="inspector-section"
+          :class="{ 'inspector-section--collapsed': inspectorCollapsed }"
+          :inert="inspectorCollapsed"
+          aria-label="应用检查器"
+        >
+          <header class="inspector-header">
+            <div>
+              <span class="pane-index">03 / Inspector</span>
+              <h2>检查器</h2>
+            </div>
+            <SketchButton
+              variant="ghost"
+              size="small"
+              icon-only
+              aria-label="收起检查器"
+              @click="toggleInspector"
+            >
+              <template #icon>
+                <X />
+              </template>
+            </SketchButton>
+          </header>
+
+          <div class="inspector-scroll cl-scroll">
+            <section class="inspector-group">
+              <h3 class="inspector-group__title">应用信息</h3>
+              <dl class="inspector-meta">
+                <div>
+                  <dt>应用</dt>
+                  <dd>{{ appInfo?.appName || '未命名应用' }}</dd>
+                </div>
+                <div>
+                  <dt>应用 ID</dt>
+                  <dd class="inspector-code">{{ appId || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>创建者</dt>
+                  <dd>{{ appInfo?.user?.userName || '未知用户' }}</dd>
+                </div>
+                <div>
+                  <dt>构建</dt>
+                  <dd>
+                    <SketchTag
+                      :variant="buildStatus?.status === 'failed' ? 'solid' : 'dashed'"
+                      size="small"
+                    >
+                      {{ isVueProject ? buildStatusLabel : '静态站点' }}
+                    </SketchTag>
+                  </dd>
+                </div>
+              </dl>
+              <p v-if="buildStatus?.message" class="inspector-build-message">
+                {{ buildStatus.message }}
+              </p>
+            </section>
+
+            <section class="inspector-group">
+              <div class="inspector-group__heading">
+                <h3 class="inspector-group__title">选中元素</h3>
+                <button
+                  v-if="selectedElementInfo"
+                  type="button"
+                  class="inspector-clear"
+                  @click="clearSelectedElement"
+                >
+                  清除
+                </button>
+              </div>
+
+              <div v-if="selectedElementInfo" class="element-info">
+                <div class="element-tag-row">
+                  <code class="element-tag">
+                    {{ selectedElementInfo.tagName.toLowerCase() }}
+                  </code>
+                  <code v-if="selectedElementInfo.id" class="element-id">
+                    #{{ selectedElementInfo.id }}
+                  </code>
+                  <code v-if="selectedElementInfo.className" class="element-class">
+                    .{{ selectedElementInfo.className.split(' ').join('.') }}
+                  </code>
+                </div>
+                <div v-if="selectedElementInfo.textContent" class="element-item">
+                  <span>内容</span>
+                  <p>{{ selectedElementInfo.textContent }}</p>
+                </div>
+                <div v-if="selectedElementInfo.pagePath" class="element-item">
+                  <span>页面路径</span>
+                  <p>{{ selectedElementInfo.pagePath }}</p>
+                </div>
+                <div class="element-item">
+                  <span>选择器</span>
+                  <code class="element-selector-code">{{ selectedElementInfo.selector }}</code>
+                </div>
+              </div>
+
+              <div v-else class="inspector-empty">
+                <svg viewBox="0 0 100 80" fill="none" aria-hidden="true">
+                  <path
+                    d="M21 24c19-2 39-1 56 1M21 33c13-1 25-1 34 0"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="m64 38-9 30 7-9 10 5-8-26Z"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M34 58c9-1 17-.6 23 .2"
+                    stroke="currentColor"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                    stroke-dasharray="3 4"
+                  />
+                </svg>
+                <p>在预览中开启编辑模式，点选页面元素后可在这里查看选择器。</p>
+              </div>
+            </section>
+
+            <div class="inspector-hint">
+              <Pencil aria-hidden="true" />
+              <p>
+                {{
+                  isOwner
+                    ? '编辑模式只会在预览中注入临时选中样式，不会修改生成应用的设计体系。'
+                    : '你不是该应用的创建者，当前只能查看应用和预览。'
+                }}
+              </p>
+            </div>
+          </div>
+        </aside>
       </div>
     </template>
 
@@ -503,15 +517,16 @@ import { ref, onMounted, nextTick, onUnmounted, computed, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { useLoginUserStore } from '@/stores/loginUser'
+import { getAppVoById, deleteApp as deleteAppApi } from '@/api/appController'
 import {
-  getAppVoById,
-  deleteApp as deleteAppApi,
-} from '@/api/appController'
-import { deployApp as deployAppApi, getBuildStatus, rebuildApp as rebuildAppApi } from '@/api/appBuildController'
-import { cancelChatToGenCode } from '@/api/appChatController'
+  deployApp as deployAppApi,
+  getBuildStatus,
+  rebuildApp as rebuildAppApi,
+} from '@/api/appBuildController'
+import { cancelChatToGenCode, uploadChatImage } from '@/api/appChatController'
 import { listAppChatHistory } from '@/api/chatHistoryController'
 import { downloadAppZip } from '@/api/manual/download'
-import { openBuildStatusStream, openChatStream } from '@/api/manual/stream'
+import { openBuildStatusStream, openChatStream, type ChatStreamSource } from '@/api/manual/stream'
 import { CodeGenTypeEnum } from '@/utils/codeGenTypes'
 
 import AppDetailModal from '@/components/AppDetailModal.vue'
@@ -527,6 +542,7 @@ import type {
   ChatPart,
   ChatTextPart,
   ChatThinkingPart,
+  ComposerImage,
 } from '@/components/chat/chatTypes'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchEmptyState from '@/components/ui/SketchEmptyState.vue'
@@ -536,6 +552,7 @@ import MobileSheet from '@/components/mobile/MobileSheet.vue'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { getStaticPreviewUrl } from '@/config/env'
 import { VisualEditor, type ElementInfo } from '@/utils/visualEditor'
+import { takeInitialChatImages } from '@/utils/initialChatImages'
 
 import {
   ArrowDown,
@@ -570,7 +587,7 @@ let coolingTimer: number | null = null
 let stopRequested = false
 let stopFallbackTimer: number | null = null
 let stopFinalizedRound = 0
-let currentChatSource: EventSource | null = null
+let currentChatSource: ChatStreamSource | null = null
 let activeRoundAiIndex: number | null = null
 const messagesContainer = ref<HTMLElement>()
 const messagesEnd = ref<HTMLElement>()
@@ -777,6 +794,7 @@ const loadChatHistory = async (isLoadMore = false) => {
               parts,
               createTime: chat.createTime,
               usage: isAi ? chat.turnUsage : undefined,
+              images: chat.images,
             }
           })
           .reverse() // 接口按新→旧返回，反转为老消息在前
@@ -850,7 +868,7 @@ const fetchAppInfo = async (scrollToLatest = true) => {
         messages.value.length === 0 &&
         historyLoaded.value
       ) {
-        await sendInitialMessage(appInfo.value.initPrompt)
+        await sendInitialMessage(appInfo.value.initPrompt, takeInitialChatImages(id))
       }
     } else {
       message.error('获取应用信息失败')
@@ -863,12 +881,13 @@ const fetchAppInfo = async (scrollToLatest = true) => {
   }
 }
 
-const sendInitialMessage = async (prompt: string) => {
+const sendInitialMessage = async (prompt: string, imageUrls: string[] = []) => {
   messages.value.push({
     key: nextLocalMessageKey(),
     type: 'user',
     entering: true,
     parts: [{ kind: 'text', text: prompt }],
+    images: imageUrls.length ? imageUrls : undefined,
   })
 
   const aiMessageIndex = messages.value.length
@@ -886,15 +905,62 @@ const sendInitialMessage = async (prompt: string) => {
 
   beginRound()
   isGenerating.value = true
-  await generateCode(prompt, aiMessageIndex)
+  await generateCode(prompt, aiMessageIndex, imageUrls)
+}
+
+const chatImages = ref<ComposerImage[]>([])
+const MAX_CHAT_IMAGES = 4
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+const removeImage = (index: number) => {
+  chatImages.value.splice(index, 1)
+}
+
+const handleUploadImages = async (files: File[]) => {
+  if (!appId.value) return
+  const remaining = MAX_CHAT_IMAGES - chatImages.value.length
+  const accepted = files
+    .filter((file) => ALLOWED_IMAGE_TYPES.includes(file.type) && file.size <= 2 * 1024 * 1024)
+    .slice(0, Math.max(0, remaining))
+  if (accepted.length < files.length) {
+    message.warning('仅支持 jpg/png/webp，单张不超过 2MB，最多 4 张')
+  }
+  const pending = accepted.map((file) => ({
+    file,
+    placeholder: { name: file.name, uploading: true } as ComposerImage,
+  }))
+  chatImages.value.push(...pending.map(({ placeholder }) => placeholder))
+  for (const { file, placeholder } of pending) {
+    const dropPlaceholder = () => {
+      const idx = chatImages.value.indexOf(placeholder)
+      if (idx >= 0) chatImages.value.splice(idx, 1)
+    }
+    try {
+      const res = await uploadChatImage(appId.value, file)
+      if (res.data.code === 0 && res.data.data) {
+        const idx = chatImages.value.indexOf(placeholder)
+        if (idx >= 0) chatImages.value.splice(idx, 1, { url: res.data.data, name: file.name })
+      } else {
+        dropPlaceholder()
+        message.error(res.data.message || '图片上传失败')
+      }
+    } catch {
+      dropPlaceholder()
+      message.error('图片上传失败')
+    }
+  }
 }
 
 const sendMessage = async () => {
-  if (!userInput.value.trim() || isGenerating.value) {
+  if ((!userInput.value.trim() && chatImages.value.length === 0) || isGenerating.value) {
     return
   }
   if (coolingDown.value) {
     message.info('正在停止上一轮生成，请稍候再发送')
+    return
+  }
+  if (chatImages.value.some((img) => img.uploading)) {
+    message.info('图片上传中，请稍候再发送')
     return
   }
 
@@ -911,13 +977,16 @@ const sendMessage = async () => {
       finalMessage += `\n- 当前内容: ${info.textContent}`
     }
   }
+  const imageUrls = chatImages.value.filter((img) => img.url).map((img) => img.url as string)
   userInput.value = ''
+  chatImages.value = []
 
   messages.value.push({
     key: nextLocalMessageKey(),
     type: 'user',
     entering: true,
     parts: [{ kind: 'text', text: finalMessage }],
+    images: imageUrls.length ? imageUrls : undefined,
   })
 
   if (selectedElementInfo.value) {
@@ -942,7 +1011,7 @@ const sendMessage = async () => {
 
   beginRound()
   isGenerating.value = true
-  await generateCode(finalMessage, aiMessageIndex)
+  await generateCode(finalMessage, aiMessageIndex, imageUrls)
 }
 
 // ---------- 回合状态、自动切换与打字机 ----------
@@ -1251,8 +1320,14 @@ const createTyping = (aiMessageIndex: number): TypingController => {
     if (backlog > 0) {
       // 与 Markdown 渲染共用同一节拍（约 16fps）；只有积压过多/流已结束时才加速
       const step = streamEnded
-        ? (backlog > 200 ? 30 : 15)
-        : (backlog > 240 ? 8 : backlog > 60 ? 5 : 3)
+        ? backlog > 200
+          ? 30
+          : 15
+        : backlog > 240
+          ? 8
+          : backlog > 60
+            ? 5
+            : 3
       revealed = Math.min(fullText.length, revealed + step)
       tailPart.text = fullText.slice(0, revealed)
       msg.loading = false
@@ -1312,8 +1387,12 @@ const createTyping = (aiMessageIndex: number): TypingController => {
   return { append, seal, end, stop }
 }
 
-const generateCode = async (userMessage: string, aiMessageIndex: number) => {
-  let eventSource: EventSource | null = null
+const generateCode = async (
+  userMessage: string,
+  aiMessageIndex: number,
+  imageUrls: string[] = [],
+) => {
+  let eventSource: ChatStreamSource | null = null
   let streamCompleted = false
   const typing = createTyping(aiMessageIndex)
   activeTyping = typing
@@ -1324,6 +1403,7 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
     eventSource = openChatStream({
       appId: appId.value ?? '',
       message: userMessage,
+      imageUrls,
     })
     currentChatSource = eventSource
 

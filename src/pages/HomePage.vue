@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
   ArrowRight,
   ArrowUp,
+  ChevronLeft,
   ChevronRight,
   FolderOpen,
+  ImagePlus,
   LoaderCircle,
   LogOut,
   Menu,
@@ -16,11 +18,14 @@ import {
   ShieldCheck,
   Sparkles,
   UserRound,
+  X,
 } from 'lucide-vue-next'
 import { useLoginUserStore } from '@/stores/loginUser'
+import { uploadChatImage } from '@/api/appChatController'
 import { addApp, listMyAppVoByPage, listGoodAppVoByPage } from '@/api/appController'
 import { userLogout } from '@/api/userController'
 import { getDeployUrl, getStaticPreviewUrl } from '@/config/env'
+import { saveInitialChatImages } from '@/utils/initialChatImages'
 import { formatTime } from '@/utils/time'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { CodeGenTypeEnum } from '@/utils/codeGenTypes'
@@ -39,10 +44,21 @@ const loginUserStore = useLoginUserStore()
 const isMobile = useIsMobile()
 
 const PROMPT_MAX_LENGTH = 5000
+const MAX_HOME_IMAGES = 4
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const IMAGE_RULE_MESSAGE = '仅支持 jpg/png/webp，单张不超过 2MB，最多 4 张'
+
+interface HomeImageDraft {
+  file: File
+  name: string
+  previewUrl: string
+}
 
 const userPrompt = ref('')
 const creating = ref(false)
 const navOpen = ref(false)
+const selectedImages = ref<HomeImageDraft[]>([])
+const fileInput = ref<HTMLInputElement | null>(null)
 const myAppsLoading = ref(false)
 const featuredLoading = ref(false)
 
@@ -61,6 +77,9 @@ const featuredAppsPage = reactive({
   pageSize: 6,
   total: 0,
 })
+const featuredTotalPages = computed(() =>
+  Math.ceil(featuredAppsPage.total / featuredAppsPage.pageSize),
+)
 
 const quickPrompts = [
   {
@@ -116,6 +135,80 @@ const setPrompt = async (prompt: string) => {
   input.focus({ preventScroll: true })
 }
 
+const addImageFiles = (files: File[]) => {
+  const remaining = Math.max(0, MAX_HOME_IMAGES - selectedImages.value.length)
+  const accepted = files
+    .filter((file) => ALLOWED_IMAGE_TYPES.includes(file.type) && file.size <= 2 * 1024 * 1024)
+    .slice(0, remaining)
+  if (accepted.length < files.length) {
+    message.warning(IMAGE_RULE_MESSAGE)
+  }
+  accepted.forEach((file) => {
+    selectedImages.value.push({
+      file,
+      name: file.name,
+      previewUrl: URL.createObjectURL(file),
+    })
+  })
+}
+
+const onImageFileChange = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  if (files.length) addImageFiles(files)
+  input.value = ''
+}
+
+const onPromptPaste = (event: ClipboardEvent) => {
+  const clipboard = event.clipboardData
+  const files = Array.from(clipboard?.files ?? []).filter((file) => file.type.startsWith('image/'))
+  if (!files.length) return
+  const text = clipboard?.getData('text/plain') ?? ''
+  if (!text.trim()) {
+    event.preventDefault()
+  }
+  addImageFiles(files)
+}
+
+const openImagePicker = () => {
+  if (!loginUserStore.loginUser.id) {
+    message.warning('请先登录后上传图片')
+    return
+  }
+  if (creating.value || selectedImages.value.length >= MAX_HOME_IMAGES) return
+  fileInput.value?.click()
+}
+
+const removeSelectedImage = (index: number) => {
+  const image = selectedImages.value[index]
+  if (!image) return
+  URL.revokeObjectURL(image.previewUrl)
+  selectedImages.value.splice(index, 1)
+}
+
+const cleanupSelectedImages = () => {
+  selectedImages.value.forEach((image) => URL.revokeObjectURL(image.previewUrl))
+  selectedImages.value = []
+}
+
+const uploadSelectedImages = async (appId: string) => {
+  const urls: string[] = []
+  let failed = 0
+  for (const image of selectedImages.value) {
+    try {
+      const res = await uploadChatImage(appId, image.file)
+      if (res.data.code === 0 && res.data.data) {
+        urls.push(res.data.data)
+      } else {
+        failed++
+      }
+    } catch {
+      failed++
+    }
+  }
+  return { urls, failed }
+}
+
 const startNewChat = async () => {
   navOpen.value = false
   await nextTick()
@@ -169,8 +262,17 @@ const createApp = async () => {
     })
 
     if (res.data.code === 0 && res.data.data) {
-      message.success('应用创建成功')
       const appId = String(res.data.data)
+      const { urls, failed } = await uploadSelectedImages(appId)
+      saveInitialChatImages(appId, urls)
+      message.success('应用创建成功')
+      if (failed > 0) {
+        message.warning(
+          failed === selectedImages.value.length
+            ? '图片上传失败，已从文字开始生成'
+            : '部分图片上传失败，已跳过失败图片',
+        )
+      }
       await router.push(`/app/chat/${appId}`)
     } else {
       message.error('创建失败：' + res.data.message)
@@ -219,8 +321,6 @@ const loadFeaturedApps = async () => {
     const res = await listGoodAppVoByPage({
       pageNum: featuredAppsPage.current,
       pageSize: featuredAppsPage.pageSize,
-      sortField: 'createTime',
-      sortOrder: 'desc',
     })
 
     if (res.data.code === 0 && res.data.data) {
@@ -247,6 +347,11 @@ const onFeaturedPageChange = async (page: number) => {
   featuredAppsPage.current = page
   await loadFeaturedApps()
   scrollToSection('featured-title')
+}
+
+const onMobileFeaturedPageChange = async (page: number) => {
+  featuredAppsPage.current = page
+  await loadFeaturedApps()
 }
 
 const viewChat = (appId: string | number | undefined) => {
@@ -283,6 +388,8 @@ onMounted(() => {
   loadMyApps()
   loadFeaturedApps()
 })
+
+onUnmounted(cleanupSelectedImages)
 </script>
 
 <template>
@@ -290,18 +397,11 @@ onMounted(() => {
     <template v-if="isMobile">
       <div class="m-home">
         <header class="m-home__bar">
-          <button
-            type="button"
-            class="m-icon-btn"
-            aria-label="打开导航"
-            @click="navOpen = true"
-          >
+          <button type="button" class="m-icon-btn" aria-label="打开导航" @click="navOpen = true">
             <Menu aria-hidden="true" />
           </button>
           <BrandLogo class="m-home__brand" />
-          <RouterLink v-if="!isLoggedIn" to="/user/login" class="m-home__login">
-            登录
-          </RouterLink>
+          <RouterLink v-if="!isLoggedIn" to="/user/login" class="m-home__login"> 登录 </RouterLink>
           <button
             v-else
             type="button"
@@ -337,16 +437,31 @@ onMounted(() => {
                 </svg>
               </span>
             </h1>
-            <p class="m-home__sub">
-              描述想法，AI 生成、预览并部署你的网站。
-            </p>
+            <p class="m-home__sub">描述想法，AI 生成、预览并部署你的网站。</p>
           </div>
 
           <div class="m-home__composer">
-            <div class="m-prompt">
+            <div class="m-prompt" @paste="onPromptPaste">
               <div class="m-prompt__label">
                 <Sparkles aria-hidden="true" />
                 <span>描述你想创建的应用</span>
+              </div>
+              <div v-if="selectedImages.length" class="home-composer-images">
+                <div
+                  v-for="(image, index) in selectedImages"
+                  :key="image.previewUrl"
+                  class="home-composer-image"
+                >
+                  <img :src="image.previewUrl" :alt="image.name" />
+                  <button
+                    type="button"
+                    class="home-composer-image__remove"
+                    :aria-label="`移除 ${image.name}`"
+                    @click="removeSelectedImage(index)"
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
               </div>
               <SketchTextarea
                 id="app-prompt"
@@ -361,6 +476,24 @@ onMounted(() => {
               />
               <div class="m-prompt__bar">
                 <span class="m-prompt__count">{{ userPrompt.length }}/{{ PROMPT_MAX_LENGTH }}</span>
+                <input
+                  ref="fileInput"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  class="home-composer-file-input"
+                  @change="onImageFileChange"
+                />
+                <button
+                  type="button"
+                  class="m-prompt__attach"
+                  aria-label="添加图片"
+                  :title="`添加图片（jpg/png/webp，单张≤2MB，最多4张）`"
+                  :disabled="creating || selectedImages.length >= MAX_HOME_IMAGES"
+                  @click="openImagePicker"
+                >
+                  <ImagePlus aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   class="m-prompt__send"
@@ -368,11 +501,7 @@ onMounted(() => {
                   :aria-label="creating ? '正在创建' : '创建应用'"
                   @click="createApp"
                 >
-                  <LoaderCircle
-                    v-if="creating"
-                    class="m-prompt__spin"
-                    aria-hidden="true"
-                  />
+                  <LoaderCircle v-if="creating" class="m-prompt__spin" aria-hidden="true" />
                   <ArrowUp v-else aria-hidden="true" />
                 </button>
               </div>
@@ -452,12 +581,7 @@ onMounted(() => {
           <div v-else-if="primaryApp" class="m-app-stack">
             <button type="button" class="m-app-hero" @click="viewChat(primaryApp.id)">
               <span class="m-app-hero__cover">
-                <img
-                  v-if="primaryApp.cover"
-                  :src="primaryApp.cover"
-                  alt=""
-                  loading="lazy"
-                />
+                <img v-if="primaryApp.cover" :src="primaryApp.cover" alt="" loading="lazy" />
                 <span v-else class="m-app-hero__placeholder" aria-hidden="true">
                   <span class="m-app-hero__sheet">
                     <span class="m-app-hero__sheet-line" />
@@ -526,11 +650,7 @@ onMounted(() => {
             aria-label="正在加载精选案例"
             aria-busy="true"
           >
-            <div
-              v-for="index in 2"
-              :key="index"
-              class="m-featured-card m-featured-card--skeleton"
-            >
+            <div v-for="index in 2" :key="index" class="m-featured-card m-featured-card--skeleton">
               <span class="m-featured-card__skeleton-cover" />
               <span class="m-featured-card__skeleton-body">
                 <span />
@@ -578,6 +698,34 @@ onMounted(() => {
             <span>精选案例加载失败</span>
             <button type="button" @click="loadFeaturedApps">重试</button>
           </div>
+          <nav
+            v-if="!featuredError && featuredAppsPage.total > featuredAppsPage.pageSize"
+            class="m-featured-pager"
+            aria-label="精选案例分页"
+            :aria-busy="featuredLoading"
+          >
+            <button
+              type="button"
+              class="m-featured-pager__button"
+              aria-label="上一页"
+              :disabled="featuredLoading || featuredAppsPage.current <= 1"
+              @click="onMobileFeaturedPageChange(featuredAppsPage.current - 1)"
+            >
+              <ChevronLeft aria-hidden="true" />
+            </button>
+            <span class="m-featured-pager__count">
+              {{ featuredAppsPage.current }} / {{ featuredTotalPages }}
+            </span>
+            <button
+              type="button"
+              class="m-featured-pager__button"
+              aria-label="下一页"
+              :disabled="featuredLoading || featuredAppsPage.current >= featuredTotalPages"
+              @click="onMobileFeaturedPageChange(featuredAppsPage.current + 1)"
+            >
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </nav>
         </section>
 
         <footer class="m-home__footer">
@@ -642,277 +790,320 @@ onMounted(() => {
     </template>
 
     <template v-else>
-    <section class="hero-section">
-      <div class="hero-grid cl-container">
-        <div class="hero-copy">
-          <div class="cl-eyebrow">
-            <span class="eyebrow-mark" aria-hidden="true"></span>
-            AI Application Builder / 01
-          </div>
-          <h1 class="hero-title">
-            <span>把一句话，</span>
-            <span>做成<span class="cl-hand-underline hero-title__accent">一个应用。</span></span>
-          </h1>
-          <p class="hero-description">
-            描述你的想法，AI 会生成完整页面、逐步完善细节，并把它变成可以预览和部署的网站。
-          </p>
-          <div class="hero-annotation" aria-hidden="true">
-            <svg viewBox="0 0 124 30" fill="none">
-              <path d="M3 24C28 9 53 19 76 13c16-4 31-7 44-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
-              <path d="m113 5 3.5 5.5-6.2 1.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span>从想法直接开始</span>
-          </div>
-        </div>
-
-        <div class="hero-art">
-          <HeroDoodle />
-          <span class="hero-art__caption">Idea 001 / Ready to build</span>
-        </div>
-      </div>
-    </section>
-
-    <section id="create" class="composer-section cl-container" aria-labelledby="composer-title">
-      <SketchFrame :inset="1" class="composer-frame">
-        <div class="composer">
-          <div class="composer__top">
-            <label id="composer-title" for="app-prompt" class="composer__label">
-              <Sparkles aria-hidden="true" />
-              描述你想创建的应用
-            </label>
-            <span class="composer__hint">Keep it simple, start with an idea.</span>
-          </div>
-
-          <SketchTextarea
-            id="app-prompt"
-            v-model:value="userPrompt"
-            :rows="4"
-            :maxlength="PROMPT_MAX_LENGTH"
-            :auto-size="COMPOSER_AUTO_SIZE"
-            resize="none"
-            placeholder="例如：创建一个简洁的个人博客网站，包含文章列表、详情页和关于我……"
-            class="composer__textarea"
-            aria-label="描述你想创建的应用"
-          />
-
-          <div class="composer__bottom">
-            <span class="composer__status">
-              <span class="status-dot" aria-hidden="true"></span>
-              AI 已准备就绪
-            </span>
-            <div class="composer__actions">
-              <span class="composer__count" aria-hidden="true">
-                {{ userPrompt.length }}/{{ PROMPT_MAX_LENGTH }}
-              </span>
-              <SketchButton
-                variant="primary"
-                size="large"
-                icon-only
-                :loading="creating"
-                aria-label="创建应用"
-                title="创建应用"
-                @click="createApp"
-              >
-                <template #icon>
-                  <ArrowUp />
-                </template>
-              </SketchButton>
+      <section class="hero-section">
+        <div class="hero-grid cl-container">
+          <div class="hero-copy">
+            <div class="cl-eyebrow">
+              <span class="eyebrow-mark" aria-hidden="true"></span>
+              AI Application Builder / 01
+            </div>
+            <h1 class="hero-title">
+              <span>把一句话，</span>
+              <span>做成<span class="cl-hand-underline hero-title__accent">一个应用。</span></span>
+            </h1>
+            <p class="hero-description">
+              描述你的想法，AI 会生成完整页面、逐步完善细节，并把它变成可以预览和部署的网站。
+            </p>
+            <div class="hero-annotation" aria-hidden="true">
+              <svg viewBox="0 0 124 30" fill="none">
+                <path
+                  d="M3 24C28 9 53 19 76 13c16-4 31-7 44-3"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="m113 5 3.5 5.5-6.2 1.8"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>从想法直接开始</span>
             </div>
           </div>
-        </div>
-      </SketchFrame>
 
-      <div class="quick-row">
-        <span class="quick-row__label">快速开始</span>
-        <div class="quick-row__items" aria-label="快捷提示词">
-          <button
-            v-for="item in quickPrompts"
-            :key="item.label"
-            type="button"
-            class="quick-chip"
-            @click="setPrompt(item.prompt)"
-          >
-            {{ item.label }}
-            <ArrowRight aria-hidden="true" />
-          </button>
+          <div class="hero-art">
+            <HeroDoodle />
+            <span class="hero-art__caption">Idea 001 / Ready to build</span>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="capabilities cl-container" aria-label="平台能力">
-      <div class="capability">
-        <Sparkles aria-hidden="true" />
-        <div>
-          <strong>AI 智能生成</strong>
-          <span>从一句描述到完整应用</span>
-        </div>
-      </div>
-      <div class="capability">
-        <PanelsTopLeft aria-hidden="true" />
-        <div>
-          <strong>实时预览</strong>
-          <span>生成过程随时可见</span>
-        </div>
-      </div>
-      <div class="capability">
-        <Rocket aria-hidden="true" />
-        <div>
-          <strong>一键部署</strong>
-          <span>完成后直接分享链接</span>
-        </div>
-      </div>
-      <div class="capability">
-        <ShieldCheck aria-hidden="true" />
-        <div>
-          <strong>数据归你</strong>
-          <span>项目与对话安全保存</span>
-        </div>
-      </div>
-    </section>
+      <section id="create" class="composer-section cl-container" aria-labelledby="composer-title">
+        <SketchFrame :inset="1" class="composer-frame">
+          <div class="composer" @paste="onPromptPaste">
+            <div class="composer__top">
+              <label id="composer-title" for="app-prompt" class="composer__label">
+                <Sparkles aria-hidden="true" />
+                描述你想创建的应用
+              </label>
+              <span class="composer__hint">Keep it simple, start with an idea.</span>
+            </div>
 
-    <section class="content-section cl-container" aria-labelledby="my-apps-title">
-      <header class="section-heading">
-        <div>
-          <span class="cl-eyebrow">Your apps / 02</span>
-          <h2 id="my-apps-title" class="section-title">我的应用</h2>
+            <div v-if="selectedImages.length" class="home-composer-images">
+              <div
+                v-for="(image, index) in selectedImages"
+                :key="image.previewUrl"
+                class="home-composer-image"
+              >
+                <img :src="image.previewUrl" :alt="image.name" />
+                <button
+                  type="button"
+                  class="home-composer-image__remove"
+                  :aria-label="`移除 ${image.name}`"
+                  @click="removeSelectedImage(index)"
+                >
+                  <X aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <SketchTextarea
+              id="app-prompt"
+              v-model:value="userPrompt"
+              :rows="4"
+              :maxlength="PROMPT_MAX_LENGTH"
+              :auto-size="COMPOSER_AUTO_SIZE"
+              resize="none"
+              placeholder="例如：创建一个简洁的个人博客网站，包含文章列表、详情页和关于我……"
+              class="composer__textarea"
+              aria-label="描述你想创建的应用"
+            />
+
+            <div class="composer__bottom">
+              <span class="composer__status">
+                <span class="status-dot" aria-hidden="true"></span>
+                AI 已准备就绪
+              </span>
+              <div class="composer__actions">
+                <input
+                  ref="fileInput"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  class="home-composer-file-input"
+                  @change="onImageFileChange"
+                />
+                <SketchButton
+                  variant="ghost"
+                  size="large"
+                  icon-only
+                  aria-label="添加图片"
+                  title="添加图片（jpg/png/webp，单张≤2MB，最多4张）"
+                  :disabled="creating || selectedImages.length >= MAX_HOME_IMAGES"
+                  @click="openImagePicker"
+                >
+                  <template #icon>
+                    <ImagePlus />
+                  </template>
+                </SketchButton>
+                <span class="composer__count" aria-hidden="true">
+                  {{ userPrompt.length }}/{{ PROMPT_MAX_LENGTH }}
+                </span>
+                <SketchButton
+                  variant="primary"
+                  size="large"
+                  icon-only
+                  :loading="creating"
+                  aria-label="创建应用"
+                  title="创建应用"
+                  @click="createApp"
+                >
+                  <template #icon>
+                    <ArrowUp />
+                  </template>
+                </SketchButton>
+              </div>
+            </div>
+          </div>
+        </SketchFrame>
+
+        <div class="quick-row">
+          <span class="quick-row__label">快速开始</span>
+          <div class="quick-row__items" aria-label="快捷提示词">
+            <button
+              v-for="item in quickPrompts"
+              :key="item.label"
+              type="button"
+              class="quick-chip"
+              @click="setPrompt(item.prompt)"
+            >
+              {{ item.label }}
+              <ArrowRight aria-hidden="true" />
+            </button>
+          </div>
         </div>
-        <span class="section-count">
-          {{ isLoggedIn ? `${myAppsPage.total} 个应用` : '登录后同步' }}
-        </span>
-      </header>
+      </section>
 
-      <div v-if="myAppsLoading" class="app-grid cl-reveal" aria-label="正在加载我的应用">
-        <div v-for="index in 3" :key="index" class="project-skeleton cl-skeleton-surface">
-          <span class="project-skeleton__preview" />
-          <span class="project-skeleton__line" />
-          <span class="project-skeleton__line project-skeleton__line--short" />
+      <section class="capabilities cl-container" aria-label="平台能力">
+        <div class="capability">
+          <Sparkles aria-hidden="true" />
+          <div>
+            <strong>AI 智能生成</strong>
+            <span>从一句描述到完整应用</span>
+          </div>
         </div>
-      </div>
-      <div v-else-if="!myAppsError && myApps.length" class="app-grid cl-reveal">
-        <AppCard
-          v-for="app in myApps"
-          :key="app.id"
-          :app="app"
-          @view-chat="viewChat"
-          @view-work="viewWork"
-        />
-      </div>
-      <SketchEmptyState
-        v-else-if="myAppsError"
-        title="我的应用加载失败"
-        description="网络或服务异常，请稍后重试。"
-      >
-        <template #actions>
-          <SketchButton variant="secondary" @click="loadMyApps">重新加载</SketchButton>
-        </template>
-      </SketchEmptyState>
-      <SketchEmptyState
-        v-else-if="!isLoggedIn"
-        title="登录后查看你的应用"
-        description="每个应用都会保存在你的工作台，登录后即可继续生成或部署。"
-      >
-        <template #actions>
-          <SketchButton variant="primary" @click="goToLogin">
-            登录工作台
-            <template #icon>
-              <ArrowRight />
-            </template>
-          </SketchButton>
-        </template>
-      </SketchEmptyState>
-      <SketchEmptyState
-        v-else
-        title="还没有应用"
-        description="在上方描述一个想法，让 CodeLoom 帮你做出第一版。"
-      >
-        <template #actions>
-          <SketchButton variant="secondary" @click="setPrompt(quickPrompts[0].prompt)">
-            试试个人博客
-          </SketchButton>
-        </template>
-      </SketchEmptyState>
+        <div class="capability">
+          <PanelsTopLeft aria-hidden="true" />
+          <div>
+            <strong>实时预览</strong>
+            <span>生成过程随时可见</span>
+          </div>
+        </div>
+        <div class="capability">
+          <Rocket aria-hidden="true" />
+          <div>
+            <strong>一键部署</strong>
+            <span>完成后直接分享链接</span>
+          </div>
+        </div>
+        <div class="capability">
+          <ShieldCheck aria-hidden="true" />
+          <div>
+            <strong>数据归你</strong>
+            <span>项目与对话安全保存</span>
+          </div>
+        </div>
+      </section>
 
-      <div v-if="myAppsPage.total > myAppsPage.pageSize" class="pagination-wrap">
-        <a-pagination
-          :current="myAppsPage.current"
-          :page-size="myAppsPage.pageSize"
-          :total="myAppsPage.total"
-          :show-size-changer="false"
-          :show-total="(total: number) => `共 ${total} 个应用`"
-          @change="onMyAppsPageChange"
-        />
-      </div>
-    </section>
-
-    <section class="featured-section" aria-labelledby="featured-title">
-      <div class="cl-container">
+      <section class="content-section cl-container" aria-labelledby="my-apps-title">
         <header class="section-heading">
           <div>
-            <span class="cl-eyebrow">Built with CodeLoom / 03</span>
-            <h2 id="featured-title" class="section-title">精选案例</h2>
+            <span class="cl-eyebrow">Your apps / 02</span>
+            <h2 id="my-apps-title" class="section-title">我的应用</h2>
           </div>
-          <span class="section-count">真实生成 / 可预览</span>
+          <span class="section-count">
+            {{ isLoggedIn ? `${myAppsPage.total} 个应用` : '登录后同步' }}
+          </span>
         </header>
 
-        <div
-          v-if="featuredLoading"
-          class="app-grid cl-reveal"
-          aria-label="正在加载精选案例"
-        >
+        <div v-if="myAppsLoading" class="app-grid cl-reveal" aria-label="正在加载我的应用">
           <div v-for="index in 3" :key="index" class="project-skeleton cl-skeleton-surface">
             <span class="project-skeleton__preview" />
             <span class="project-skeleton__line" />
             <span class="project-skeleton__line project-skeleton__line--short" />
           </div>
         </div>
-        <div v-else-if="!featuredError && featuredApps.length" class="app-grid cl-reveal">
+        <div v-else-if="!myAppsError && myApps.length" class="app-grid cl-reveal">
           <AppCard
-            v-for="app in featuredApps"
+            v-for="app in myApps"
             :key="app.id"
             :app="app"
-            :featured="true"
             @view-chat="viewChat"
             @view-work="viewWork"
           />
         </div>
         <SketchEmptyState
-          v-else-if="featuredError"
-          title="精选案例加载失败"
+          v-else-if="myAppsError"
+          title="我的应用加载失败"
           description="网络或服务异常，请稍后重试。"
-          compact
         >
           <template #actions>
-            <SketchButton variant="secondary" @click="loadFeaturedApps">重新加载</SketchButton>
+            <SketchButton variant="secondary" @click="loadMyApps">重新加载</SketchButton>
+          </template>
+        </SketchEmptyState>
+        <SketchEmptyState
+          v-else-if="!isLoggedIn"
+          title="登录后查看你的应用"
+          description="每个应用都会保存在你的工作台，登录后即可继续生成或部署。"
+        >
+          <template #actions>
+            <SketchButton variant="primary" @click="goToLogin">
+              登录工作台
+              <template #icon>
+                <ArrowRight />
+              </template>
+            </SketchButton>
           </template>
         </SketchEmptyState>
         <SketchEmptyState
           v-else
-          title="精选案例正在整理中"
-          description="先去我的应用里看看，或者创建第一个属于你的案例。"
-          compact
-        />
-
-        <div
-          v-if="featuredAppsPage.total > featuredAppsPage.pageSize"
-          class="pagination-wrap"
+          title="还没有应用"
+          description="在上方描述一个想法，让 CodeLoom 帮你做出第一版。"
         >
+          <template #actions>
+            <SketchButton variant="secondary" @click="setPrompt(quickPrompts[0].prompt)">
+              试试个人博客
+            </SketchButton>
+          </template>
+        </SketchEmptyState>
+
+        <div v-if="myAppsPage.total > myAppsPage.pageSize" class="pagination-wrap">
           <a-pagination
-            :current="featuredAppsPage.current"
-            :page-size="featuredAppsPage.pageSize"
-            :total="featuredAppsPage.total"
+            :current="myAppsPage.current"
+            :page-size="myAppsPage.pageSize"
+            :total="myAppsPage.total"
             :show-size-changer="false"
-            :show-total="(total: number) => `共 ${total} 个案例`"
-            @change="onFeaturedPageChange"
+            :show-total="(total: number) => `共 ${total} 个应用`"
+            @change="onMyAppsPageChange"
           />
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="closing-note cl-container" aria-label="结束语">
-      <span aria-hidden="true"></span>
-      <p>想法不需要完美，先做出第一版。</p>
-      <span aria-hidden="true"></span>
-    </section>
+      <section class="featured-section" aria-labelledby="featured-title">
+        <div class="cl-container">
+          <header class="section-heading">
+            <div>
+              <span class="cl-eyebrow">Built with CodeLoom / 03</span>
+              <h2 id="featured-title" class="section-title">精选案例</h2>
+            </div>
+            <span class="section-count">真实生成 / 可预览</span>
+          </header>
+
+          <div v-if="featuredLoading" class="app-grid cl-reveal" aria-label="正在加载精选案例">
+            <div v-for="index in 3" :key="index" class="project-skeleton cl-skeleton-surface">
+              <span class="project-skeleton__preview" />
+              <span class="project-skeleton__line" />
+              <span class="project-skeleton__line project-skeleton__line--short" />
+            </div>
+          </div>
+          <div v-else-if="!featuredError && featuredApps.length" class="app-grid cl-reveal">
+            <AppCard
+              v-for="app in featuredApps"
+              :key="app.id"
+              :app="app"
+              :featured="true"
+              @view-chat="viewChat"
+              @view-work="viewWork"
+            />
+          </div>
+          <SketchEmptyState
+            v-else-if="featuredError"
+            title="精选案例加载失败"
+            description="网络或服务异常，请稍后重试。"
+            compact
+          >
+            <template #actions>
+              <SketchButton variant="secondary" @click="loadFeaturedApps">重新加载</SketchButton>
+            </template>
+          </SketchEmptyState>
+          <SketchEmptyState
+            v-else
+            title="精选案例正在整理中"
+            description="先去我的应用里看看，或者创建第一个属于你的案例。"
+            compact
+          />
+
+          <div v-if="featuredAppsPage.total > featuredAppsPage.pageSize" class="pagination-wrap">
+            <a-pagination
+              :current="featuredAppsPage.current"
+              :page-size="featuredAppsPage.pageSize"
+              :total="featuredAppsPage.total"
+              :show-size-changer="false"
+              :show-total="(total: number) => `共 ${total} 个案例`"
+              @change="onFeaturedPageChange"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section class="closing-note cl-container" aria-label="结束语">
+        <span aria-hidden="true"></span>
+        <p>想法不需要完美，先做出第一版。</p>
+        <span aria-hidden="true"></span>
+      </section>
     </template>
   </div>
 </template>
@@ -1066,6 +1257,56 @@ onMounted(() => {
   font-family: var(--cl-font-mono);
   font-size: var(--cl-text-2xs);
   font-variant-numeric: tabular-nums;
+}
+
+.home-composer-file-input {
+  display: none;
+}
+
+.home-composer-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 2px 10px;
+}
+
+.home-composer-image {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid var(--cl-border);
+  border-radius: 10px;
+  background: var(--cl-bg);
+}
+
+.home-composer-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-composer-image__remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+}
+
+.home-composer-image__remove svg {
+  width: 12px;
+  height: 12px;
 }
 
 .composer__top {
@@ -1339,11 +1580,7 @@ onMounted(() => {
 .closing-note span {
   height: 1px;
   flex: 1;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--cl-border-strong) 0 4px,
-    transparent 4px 8px
-  );
+  background: repeating-linear-gradient(90deg, var(--cl-border-strong) 0 4px, transparent 4px 8px);
 }
 
 .closing-note p {
@@ -1731,6 +1968,36 @@ onMounted(() => {
   color: var(--cl-muted-strong);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+.m-prompt .home-composer-images {
+  margin: 8px 10px 0 12px;
+}
+
+.m-prompt__attach {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px dashed var(--cl-border-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cl-ink);
+  cursor: pointer;
+}
+
+.m-prompt__attach:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.m-prompt__attach svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
 }
 
 .m-prompt__send {
@@ -2201,6 +2468,52 @@ button.m-app-row:active {
 
 .m-featured-row::-webkit-scrollbar {
   display: none;
+}
+
+.m-featured-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.m-featured-pager__button {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--cl-border-strong);
+  border-radius: 50%;
+  background: var(--cl-surface);
+  color: var(--cl-ink);
+  cursor: pointer;
+}
+
+.m-featured-pager__button:active:not(:disabled) {
+  background: var(--cl-subtle);
+}
+
+.m-featured-pager__button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.m-featured-pager__button svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+.m-featured-pager__count {
+  min-width: 52px;
+  color: var(--cl-muted-strong);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
 }
 
 .m-featured-card {

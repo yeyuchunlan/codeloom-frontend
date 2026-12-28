@@ -2,15 +2,10 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import {
-  ArrowLeft,
-  ExternalLink,
-  MessageSquare,
-  RotateCcw,
-  Save,
-} from 'lucide-vue-next'
+import { ArrowLeft, ExternalLink, MessageSquare, RotateCcw, Save } from 'lucide-vue-next'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { getAppVoById, updateApp, updateAppByAdmin } from '@/api/appController'
+import { FEATURED_PRIORITY, isFeaturedPriority } from '@/utils/appPriority'
 import { formatCodeGenType } from '@/utils/codeGenTypes'
 import { formatTime } from '@/utils/time'
 import { useIsMobile } from '@/composables/useIsMobile'
@@ -53,7 +48,14 @@ const rules = {
     { min: 1, max: 50, message: '应用名称长度在1-50个字符', trigger: 'blur' },
   ],
   cover: [{ type: 'url', message: '请输入有效的URL', trigger: 'blur' }],
-  priority: [{ type: 'number', min: 0, max: 99, message: '优先级范围0-99', trigger: 'blur' }],
+  priority: [
+    {
+      type: 'number',
+      min: FEATURED_PRIORITY,
+      message: '精选度不能小于 99',
+      trigger: 'blur',
+    },
+  ],
 }
 
 const fetchAppInfo = async () => {
@@ -78,7 +80,9 @@ const fetchAppInfo = async () => {
 
       formData.appName = appInfo.value.appName || ''
       formData.cover = appInfo.value.cover || ''
-      formData.priority = appInfo.value.priority || 0
+      formData.priority = isFeaturedPriority(appInfo.value.priority)
+        ? (appInfo.value.priority ?? FEATURED_PRIORITY)
+        : 0
       formData.initPrompt = appInfo.value.initPrompt || ''
       formData.codeGenType = appInfo.value.codeGenType || ''
       formData.deployKey = appInfo.value.deployKey || ''
@@ -133,7 +137,9 @@ const resetForm = () => {
   if (appInfo.value) {
     formData.appName = appInfo.value.appName || ''
     formData.cover = appInfo.value.cover || ''
-    formData.priority = appInfo.value.priority || 0
+    formData.priority = isFeaturedPriority(appInfo.value.priority)
+      ? (appInfo.value.priority ?? FEATURED_PRIORITY)
+      : 0
   }
   formRef.value?.clearValidate()
 }
@@ -176,7 +182,7 @@ onMounted(() => {
         <span class="cl-eyebrow edit-eyebrow">Application / Settings</span>
         <h1 class="edit-title">编辑应用信息</h1>
         <p class="edit-description">
-          调整应用名称{{ isAdmin ? '、封面和精选优先级' : '' }}，生成内容与对话记录不会被修改。
+          调整应用名称{{ isAdmin ? '、封面和精选度' : '' }}，生成内容与对话记录不会被修改。
         </p>
       </div>
       <SketchTag v-if="appInfo?.codeGenType" variant="dashed">
@@ -227,17 +233,22 @@ onMounted(() => {
           </a-form-item>
 
           <a-form-item
-            v-if="isAdmin && !isMobile"
-            label="优先级"
+            v-if="isAdmin && !isMobile && isFeaturedPriority(formData.priority)"
+            label="精选度"
             name="priority"
-            extra="设置为 99 表示精选应用"
+            extra="仅精选应用可调整，数字越大越靠前；取消精选请到应用管理页操作"
           >
             <a-input-number
               v-model:value="formData.priority"
-              :min="0"
-              :max="99"
+              :min="FEATURED_PRIORITY"
+              :max="2147483647"
+              :precision="0"
+              :step="1"
               class="priority-input"
             />
+          </a-form-item>
+          <a-form-item v-else-if="isAdmin && !isMobile" label="精选度">
+            <span>未精选，请先在应用管理页设为精选后再调整。</span>
           </a-form-item>
 
           <div v-if="!isMobile" class="form-divider" aria-hidden="true">
@@ -265,11 +276,7 @@ onMounted(() => {
               />
             </a-form-item>
             <a-form-item v-if="formData.deployKey" label="部署密钥" name="deployKey">
-              <SketchInput
-                :value="formData.deployKey"
-                disabled
-                aria-label="部署密钥，不可修改"
-              />
+              <SketchInput :value="formData.deployKey" disabled aria-label="部署密钥，不可修改" />
             </a-form-item>
           </div>
 
@@ -322,7 +329,12 @@ onMounted(() => {
             <div class="info-row">
               <dt>访问链接</dt>
               <dd>
-                <SketchButton v-if="appInfo?.deployKey" variant="link" size="small" @click="openPreview">
+                <SketchButton
+                  v-if="appInfo?.deployKey"
+                  variant="link"
+                  size="small"
+                  @click="openPreview"
+                >
                   查看预览
                   <template #icon>
                     <ExternalLink />
@@ -458,11 +470,7 @@ onMounted(() => {
   height: 1px;
   flex: 1;
   content: '';
-  background: repeating-linear-gradient(
-    90deg,
-    var(--cl-border) 0 4px,
-    transparent 4px 8px
-  );
+  background: repeating-linear-gradient(90deg, var(--cl-border) 0 4px, transparent 4px 8px);
 }
 
 .priority-input {

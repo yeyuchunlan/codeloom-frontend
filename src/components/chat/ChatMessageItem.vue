@@ -24,6 +24,7 @@ import SketchSpinner from '@/components/ui/SketchSpinner.vue'
 import type {
   ChatActionPart,
   ChatMessage,
+  ChatPart,
   ChatTextPart,
   ChatThinkingPart,
   ChatTurnUsage,
@@ -44,7 +45,7 @@ const userText = computed(() =>
   props.message.parts
     .filter((part) => part.kind === 'text')
     .map((part) => part.text)
-    .join('\n')
+    .join('\n'),
 )
 
 const ACTION_ICONS: Record<string, unknown> = {
@@ -213,9 +214,29 @@ const createActionSection = (parts: ChatActionPart[], key: string): ActionSectio
   return { kind: 'actions', key, parts, state, headline, step, statusText, ariaLabel }
 }
 
-const messageSections = computed<MessageSection[]>(() => {
-  const sections: MessageSection[] = []
+const messagePartSplit = computed(() => {
   const parts = props.message.parts
+  let finalStart = parts.length
+  while (finalStart > 0 && parts[finalStart - 1].kind === 'text') {
+    finalStart -= 1
+  }
+  if (props.message.streaming && finalStart > 0) {
+    return {
+      processParts: parts,
+      finalTextParts: [] as ChatTextPart[],
+    }
+  }
+  return {
+    processParts: parts.slice(0, finalStart),
+    finalTextParts: parts
+      .slice(finalStart)
+      .filter((part): part is ChatTextPart => part.kind === 'text' && Boolean(part.text.trim())),
+  }
+})
+
+const processSections = computed<MessageSection[]>(() => {
+  const sections: MessageSection[] = []
+  const parts: ChatPart[] = messagePartSplit.value.processParts
   let index = 0
 
   while (index < parts.length) {
@@ -247,6 +268,8 @@ const messageSections = computed<MessageSection[]>(() => {
   return sections
 })
 
+const hasProcess = computed(() => processSections.value.length > 0)
+
 const isClickable = (part: ChatActionPart) => {
   if (part.state === 'failed' || !part.path) return false
   return ['write', 'modify', 'read', 'list'].includes(part.action)
@@ -254,15 +277,13 @@ const isClickable = (part: ChatActionPart) => {
 
 const isTailStreamingText = (part: ChatTextPart) => {
   return (
-    props.message.streaming === true &&
-    props.message.parts[props.message.parts.length - 1] === part
+    props.message.streaming === true && props.message.parts[props.message.parts.length - 1] === part
   )
 }
 
 const isTailThinking = (part: ChatThinkingPart) => {
   return (
-    props.message.streaming === true &&
-    props.message.parts[props.message.parts.length - 1] === part
+    props.message.streaming === true && props.message.parts[props.message.parts.length - 1] === part
   )
 }
 
@@ -280,8 +301,7 @@ const entering = ref(Boolean(props.message.entering))
 const expandedKeys = ref<Record<string, boolean>>({})
 const usageOpen = ref(false)
 
-const isExpanded = (key: string, defaultOpen = false) =>
-  expandedKeys.value[key] ?? defaultOpen
+const isExpanded = (key: string, defaultOpen = false) => expandedKeys.value[key] ?? defaultOpen
 
 const toggleExpanded = (key: string, defaultOpen = false) => {
   expandedKeys.value = {
@@ -320,6 +340,18 @@ const formatDuration = (value?: number | string) => {
   if (!Number.isFinite(duration)) return '不可用'
   if (duration < 1000) return `${duration} ms`
   return `${(duration / 1000).toFixed(1)} 秒`
+}
+
+const formatProcessDuration = (value?: number | string) => {
+  if (value === undefined) return ''
+  const duration = Number(value)
+  if (!Number.isFinite(duration) || duration < 0) return ''
+  if (duration < 1000) return `${Math.round(duration)} 毫秒`
+  const totalSeconds = Math.round(duration / 1000)
+  if (totalSeconds < 60) return `${totalSeconds} 秒`
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return seconds > 0 ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`
 }
 
 const usageStatusLabel = (status?: ChatTurnUsage['status']) => {
@@ -371,7 +403,17 @@ const usageToolOverview = computed(() => {
   return count > 0 ? `${count} 次工具` : ''
 })
 
-const usageDurationOverview = computed(() => formatDuration(props.message.usage?.durationMs))
+const usageDurationOverview = computed(() =>
+  hasProcess.value ? '' : formatDuration(props.message.usage?.durationMs),
+)
+
+const usageTriggerAriaLabel = computed(() => {
+  const overview = ['本轮用量', usageTokenOverview.value]
+  if (usageToolOverview.value) overview.push(usageToolOverview.value)
+  if (usageDurationOverview.value) overview.push(usageDurationOverview.value)
+  overview.push('点击查看明细')
+  return overview.join('，')
+})
 
 const usageStatusText = computed(() => {
   const status = props.message.usage?.status
@@ -386,6 +428,54 @@ const usageIntegrityNote = computed(() => {
 const showTurnUsage = computed(
   () => Boolean(props.message.usage) && !props.message.streaming && !props.message.loading,
 )
+
+const processState = computed<ProcessState>(() => {
+  if (props.message.loading || props.message.streaming) return 'running'
+  if (props.message.usage?.status === 'failed' || props.message.usage?.status === 'incomplete') {
+    return 'failed'
+  }
+  return 'done'
+})
+
+const processDefaultOpen = computed(
+  () =>
+    props.message.loading === true ||
+    props.message.streaming === true ||
+    processState.value === 'failed' ||
+    props.message.usage?.status === 'cancelled' ||
+    messagePartSplit.value.finalTextParts.length === 0,
+)
+
+const processDurationText = computed(() => formatProcessDuration(props.message.usage?.durationMs))
+
+const processSummary = computed(() => {
+  if (props.message.loading || props.message.streaming) return '正在生成'
+  const duration = processDurationText.value
+  return duration ? `用时 ${duration}` : '生成过程'
+})
+
+const processStatusDescription = computed(() => {
+  if (props.message.loading || props.message.streaming) return ''
+  switch (props.message.usage?.status) {
+    case 'cancelled':
+      return '已停止'
+    case 'failed':
+      return '生成失败'
+    case 'incomplete':
+      return '记录不完整'
+    default:
+      return ''
+  }
+})
+
+const processTriggerAriaLabel = computed(() => {
+  const parts = [processSummary.value]
+  if (processStatusDescription.value) parts.push(processStatusDescription.value)
+  parts.push(
+    isExpanded('process', processDefaultOpen.value) ? '点击收起生成过程' : '点击展开生成过程',
+  )
+  return parts.join('，')
+})
 </script>
 
 <template>
@@ -396,7 +486,18 @@ const showTurnUsage = computed(
     @animationend="onAnimationEnd"
   >
     <div v-if="message.type === 'user'" class="user-message">
-      <div class="message-content user-message__content">{{ userText }}</div>
+      <div class="message-content user-message__content">
+        <div v-if="message.images && message.images.length" class="user-message__images">
+          <a-image
+            v-for="(img, index) in message.images"
+            :key="index"
+            :src="img"
+            :width="132"
+            class="user-message__image"
+          />
+        </div>
+        <template v-if="userText">{{ userText }}</template>
+      </div>
       <div class="message-avatar">
         <SketchAvatar :src="userAvatar" :name="userName || '你'" size="small" />
       </div>
@@ -406,249 +507,254 @@ const showTurnUsage = computed(
         <AiAvatar :size="34" />
       </div>
       <div class="message-content ai-message__content">
-        <template v-for="section in messageSections" :key="section.key">
-          <div v-if="section.kind === 'thinking'" class="process-section">
-            <button
-              type="button"
-              class="process-disclosure"
-              :aria-expanded="isExpanded(section.key)"
-              :aria-label="`${isTailThinking(section.part) ? '正在思考' : '思考过程'}，点击${isExpanded(section.key) ? '收起' : '展开'}`"
-              @click="toggleExpanded(section.key)"
-            >
-              <Lightbulb class="process-disclosure__icon" aria-hidden="true" />
-              <span class="process-disclosure__label">
-                {{ isTailThinking(section.part) ? '正在思考…' : '思考过程' }}
-              </span>
-              <SketchSpinner
-                v-if="isTailThinking(section.part)"
-                :size="12"
-                label="正在思考"
-              />
-              <ChevronRight
-                class="process-chevron"
-                :class="{ 'is-open': isExpanded(section.key) }"
-                aria-hidden="true"
-              />
-            </button>
-            <div v-if="isExpanded(section.key)" class="thinking-detail">
-              {{ section.part.text }}
-            </div>
-          </div>
-
-          <MarkdownRenderer
-            v-else-if="section.kind === 'text'"
-            :content="section.part.text"
-            :streaming="isTailStreamingText(section.part)"
-          />
-
-          <div
-            v-else
-            class="assistant-process"
-            :class="{
-              'assistant-process--running': section.state === 'running',
-              'assistant-process--failed': section.state === 'failed',
-            }"
+        <div v-if="hasProcess" class="turn-process">
+          <button
+            type="button"
+            class="turn-process__disclosure"
+            :aria-expanded="isExpanded('process', processDefaultOpen)"
+            :aria-label="processTriggerAriaLabel"
+            @click="toggleExpanded('process', processDefaultOpen)"
           >
-            <template v-if="section.parts.length === 1">
-              <button
-                type="button"
-                class="process-disclosure"
-                :aria-expanded="
-                  isExpanded(section.key, section.parts[0].state === 'failed')
-                "
-                :aria-label="`${section.parts[0].summary || actionLabelFor(section.parts[0])}，${actionStateLabel(section.parts[0].state)}，点击${isExpanded(section.key, section.parts[0].state === 'failed') ? '收起' : '展开'}详情`"
-                @click="
-                  toggleExpanded(section.key, section.parts[0].state === 'failed')
-                "
-              >
-                <SketchSpinner
-                  v-if="section.parts[0].state === 'pending'"
-                  :size="12"
-                  label="正在执行"
-                />
-                <component
-                  :is="iconFor(section.parts[0])"
-                  v-else
-                  class="process-disclosure__icon"
-                  aria-hidden="true"
-                />
-                <span class="process-disclosure__label">
-                  {{ section.parts[0].summary || actionLabelFor(section.parts[0]) }}
-                </span>
-                <ChevronRight
-                  class="process-chevron"
-                  :class="{
-                    'is-open': isExpanded(
-                      section.key,
-                      section.parts[0].state === 'failed',
-                    ),
-                  }"
-                  aria-hidden="true"
-                />
-              </button>
-
-              <div
-                v-if="
-                  isExpanded(section.key, section.parts[0].state === 'failed')
-                "
-                class="process-step-detail process-step-detail--direct"
-              >
-                <dl>
-                  <div>
-                    <dt>操作</dt>
-                    <dd>{{ actionLabelFor(section.parts[0]) }}</dd>
-                  </div>
-                  <div v-if="section.parts[0].path">
-                    <dt>路径</dt>
-                    <dd>
-                      <button
-                        v-if="isClickable(section.parts[0])"
-                        type="button"
-                        class="process-path"
-                        @click="onChipClick(section.parts[0])"
-                      >
-                        {{ section.parts[0].path }}
-                      </button>
-                      <code v-else>{{ section.parts[0].path }}</code>
-                    </dd>
-                  </div>
-                  <div v-if="section.parts[0].size != null">
-                    <dt>大小</dt>
-                    <dd>{{ formatFileSize(section.parts[0].size) }}</dd>
-                  </div>
-                  <div>
-                    <dt>状态</dt>
-                    <dd>{{ actionStateLabel(section.parts[0].state) }}</dd>
-                  </div>
-                </dl>
-              </div>
-            </template>
-
-            <template v-else>
-              <button
-                type="button"
-                class="process-disclosure"
-                :aria-expanded="isExpanded(section.key, section.state === 'failed')"
-                :aria-label="section.ariaLabel"
-                @click="toggleExpanded(section.key, section.state === 'failed')"
-              >
-                <SketchSpinner
-                  v-if="section.state === 'running'"
-                  :size="12"
-                  label="正在执行"
-                />
-                <component
-                  :is="section.parts[0] ? iconFor(section.parts[0]) : Wrench"
-                  v-else
-                  class="process-disclosure__icon"
-                  aria-hidden="true"
-                />
-                <span class="process-disclosure__label">{{ section.headline }}</span>
-                <ChevronRight
-                  class="process-chevron"
-                  :class="{ 'is-open': isExpanded(section.key, section.state === 'failed') }"
-                  aria-hidden="true"
-                />
-              </button>
-
-              <div
-                v-if="isExpanded(section.key, section.state === 'failed')"
-                class="process-children"
-              >
-                <div
-                  v-for="(part, index) in section.parts"
-                  :key="part.id || index"
-                  class="process-child"
-                >
+            <SketchSpinner v-if="processState === 'running'" :size="12" label="正在生成" />
+            <span class="turn-process__summary">{{ processSummary }}</span>
+            <ChevronRight
+              class="process-chevron"
+              :class="{ 'is-open': isExpanded('process', processDefaultOpen) }"
+              aria-hidden="true"
+            />
+          </button>
+          <div v-if="isExpanded('process', processDefaultOpen)" class="turn-process__body">
+            <template v-for="section in processSections" :key="section.key">
+              <div v-if="section.kind === 'thinking'" class="process-section">
                 <button
                   type="button"
-                  class="process-step-row"
-                  :class="`process-step-row--${part.state}`"
-                  :aria-expanded="
-                    isExpanded(
-                      actionDetailKey(section.key, index, part),
-                      part.state === 'failed',
-                    )
-                  "
-                  :aria-label="`${part.summary}，${actionStateLabel(part.state)}，点击${isExpanded(actionDetailKey(section.key, index, part), part.state === 'failed') ? '收起' : '展开'}详情`"
-                  @click="
-                    toggleExpanded(
-                      actionDetailKey(section.key, index, part),
-                      part.state === 'failed',
-                    )
-                  "
+                  class="process-disclosure"
+                  :aria-expanded="isExpanded(section.key)"
+                  :aria-label="`${isTailThinking(section.part) ? '正在思考' : '思考过程'}，点击${isExpanded(section.key) ? '收起' : '展开'}`"
+                  @click="toggleExpanded(section.key)"
                 >
-                  <span class="process-step-row__icon" aria-hidden="true">
-                    <component :is="iconFor(part)" />
+                  <Lightbulb class="process-disclosure__icon" aria-hidden="true" />
+                  <span class="process-disclosure__label">
+                    {{ isTailThinking(section.part) ? '正在思考…' : '思考过程' }}
                   </span>
-                  <span class="process-step-row__label">{{ part.summary }}</span>
-                  <SketchSpinner
-                    v-if="part.state === 'pending'"
-                    :size="12"
-                    label="执行中"
-                  />
-                  <TriangleAlert
-                    v-else-if="part.state === 'failed'"
-                    class="process-step-row__failed"
-                    aria-label="执行失败"
-                  />
+                  <SketchSpinner v-if="isTailThinking(section.part)" :size="12" label="正在思考" />
                   <ChevronRight
                     class="process-chevron"
-                    :class="{
-                      'is-open': isExpanded(
-                        actionDetailKey(section.key, index, part),
-                        part.state === 'failed',
-                      ),
-                    }"
+                    :class="{ 'is-open': isExpanded(section.key) }"
                     aria-hidden="true"
                   />
                 </button>
-
-                <div
-                  v-if="
-                    isExpanded(
-                      actionDetailKey(section.key, index, part),
-                      part.state === 'failed',
-                    )
-                  "
-                  class="process-step-detail"
-                >
-                  <dl>
-                    <div>
-                      <dt>操作</dt>
-                      <dd>{{ actionLabelFor(part) }}</dd>
-                    </div>
-                    <div v-if="part.path">
-                      <dt>路径</dt>
-                      <dd>
-                        <button
-                          v-if="isClickable(part)"
-                          type="button"
-                          class="process-path"
-                          @click="onChipClick(part)"
-                        >
-                          {{ part.path }}
-                        </button>
-                        <code v-else>{{ part.path }}</code>
-                      </dd>
-                    </div>
-                    <div v-if="part.size != null">
-                      <dt>大小</dt>
-                      <dd>{{ formatFileSize(part.size) }}</dd>
-                    </div>
-                    <div>
-                      <dt>状态</dt>
-                      <dd>{{ actionStateLabel(part.state) }}</dd>
-                    </div>
-                  </dl>
+                <div v-if="isExpanded(section.key)" class="thinking-detail">
+                  {{ section.part.text }}
                 </div>
               </div>
-            </div>
+
+              <MarkdownRenderer
+                v-else-if="section.kind === 'text'"
+                :content="section.part.text"
+                :streaming="isTailStreamingText(section.part)"
+              />
+
+              <div
+                v-else
+                class="assistant-process"
+                :class="{
+                  'assistant-process--running': section.state === 'running',
+                  'assistant-process--failed': section.state === 'failed',
+                }"
+              >
+                <template v-if="section.parts.length === 1">
+                  <button
+                    type="button"
+                    class="process-disclosure"
+                    :aria-expanded="isExpanded(section.key, section.parts[0].state === 'failed')"
+                    :aria-label="`${section.parts[0].summary || actionLabelFor(section.parts[0])}，${actionStateLabel(section.parts[0].state)}，点击${isExpanded(section.key, section.parts[0].state === 'failed') ? '收起' : '展开'}详情`"
+                    @click="toggleExpanded(section.key, section.parts[0].state === 'failed')"
+                  >
+                    <SketchSpinner
+                      v-if="section.parts[0].state === 'pending'"
+                      :size="12"
+                      label="正在执行"
+                    />
+                    <component
+                      :is="iconFor(section.parts[0])"
+                      v-else
+                      class="process-disclosure__icon"
+                      aria-hidden="true"
+                    />
+                    <span class="process-disclosure__label">
+                      {{ section.parts[0].summary || actionLabelFor(section.parts[0]) }}
+                    </span>
+                    <ChevronRight
+                      class="process-chevron"
+                      :class="{
+                        'is-open': isExpanded(section.key, section.parts[0].state === 'failed'),
+                      }"
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  <div
+                    v-if="isExpanded(section.key, section.parts[0].state === 'failed')"
+                    class="process-step-detail process-step-detail--direct"
+                  >
+                    <dl>
+                      <div>
+                        <dt>操作</dt>
+                        <dd>{{ actionLabelFor(section.parts[0]) }}</dd>
+                      </div>
+                      <div v-if="section.parts[0].path">
+                        <dt>路径</dt>
+                        <dd>
+                          <button
+                            v-if="isClickable(section.parts[0])"
+                            type="button"
+                            class="process-path"
+                            @click="onChipClick(section.parts[0])"
+                          >
+                            {{ section.parts[0].path }}
+                          </button>
+                          <code v-else>{{ section.parts[0].path }}</code>
+                        </dd>
+                      </div>
+                      <div v-if="section.parts[0].size != null">
+                        <dt>大小</dt>
+                        <dd>{{ formatFileSize(section.parts[0].size) }}</dd>
+                      </div>
+                      <div>
+                        <dt>状态</dt>
+                        <dd>{{ actionStateLabel(section.parts[0].state) }}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </template>
+
+                <template v-else>
+                  <button
+                    type="button"
+                    class="process-disclosure"
+                    :aria-expanded="isExpanded(section.key, section.state === 'failed')"
+                    :aria-label="section.ariaLabel"
+                    @click="toggleExpanded(section.key, section.state === 'failed')"
+                  >
+                    <SketchSpinner v-if="section.state === 'running'" :size="12" label="正在执行" />
+                    <component
+                      :is="section.parts[0] ? iconFor(section.parts[0]) : Wrench"
+                      v-else
+                      class="process-disclosure__icon"
+                      aria-hidden="true"
+                    />
+                    <span class="process-disclosure__label">{{ section.headline }}</span>
+                    <ChevronRight
+                      class="process-chevron"
+                      :class="{ 'is-open': isExpanded(section.key, section.state === 'failed') }"
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  <div
+                    v-if="isExpanded(section.key, section.state === 'failed')"
+                    class="process-children"
+                  >
+                    <div
+                      v-for="(part, index) in section.parts"
+                      :key="part.id || index"
+                      class="process-child"
+                    >
+                      <button
+                        type="button"
+                        class="process-step-row"
+                        :class="`process-step-row--${part.state}`"
+                        :aria-expanded="
+                          isExpanded(
+                            actionDetailKey(section.key, index, part),
+                            part.state === 'failed',
+                          )
+                        "
+                        :aria-label="`${part.summary}，${actionStateLabel(part.state)}，点击${isExpanded(actionDetailKey(section.key, index, part), part.state === 'failed') ? '收起' : '展开'}详情`"
+                        @click="
+                          toggleExpanded(
+                            actionDetailKey(section.key, index, part),
+                            part.state === 'failed',
+                          )
+                        "
+                      >
+                        <span class="process-step-row__icon" aria-hidden="true">
+                          <component :is="iconFor(part)" />
+                        </span>
+                        <span class="process-step-row__label">{{ part.summary }}</span>
+                        <SketchSpinner v-if="part.state === 'pending'" :size="12" label="执行中" />
+                        <TriangleAlert
+                          v-else-if="part.state === 'failed'"
+                          class="process-step-row__failed"
+                          aria-label="执行失败"
+                        />
+                        <ChevronRight
+                          class="process-chevron"
+                          :class="{
+                            'is-open': isExpanded(
+                              actionDetailKey(section.key, index, part),
+                              part.state === 'failed',
+                            ),
+                          }"
+                          aria-hidden="true"
+                        />
+                      </button>
+
+                      <div
+                        v-if="
+                          isExpanded(
+                            actionDetailKey(section.key, index, part),
+                            part.state === 'failed',
+                          )
+                        "
+                        class="process-step-detail"
+                      >
+                        <dl>
+                          <div>
+                            <dt>操作</dt>
+                            <dd>{{ actionLabelFor(part) }}</dd>
+                          </div>
+                          <div v-if="part.path">
+                            <dt>路径</dt>
+                            <dd>
+                              <button
+                                v-if="isClickable(part)"
+                                type="button"
+                                class="process-path"
+                                @click="onChipClick(part)"
+                              >
+                                {{ part.path }}
+                              </button>
+                              <code v-else>{{ part.path }}</code>
+                            </dd>
+                          </div>
+                          <div v-if="part.size != null">
+                            <dt>大小</dt>
+                            <dd>{{ formatFileSize(part.size) }}</dd>
+                          </div>
+                          <div>
+                            <dt>状态</dt>
+                            <dd>{{ actionStateLabel(part.state) }}</dd>
+                          </div>
+                        </dl>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </div>
             </template>
           </div>
-        </template>
+        </div>
 
-        <div v-if="message.loading" class="loading-indicator">
+        <MarkdownRenderer
+          v-for="(part, index) in messagePartSplit.finalTextParts"
+          :key="`final-${index}`"
+          :content="part.text"
+          :streaming="isTailStreamingText(part)"
+        />
+
+        <div v-if="message.loading && !hasProcess" class="loading-indicator">
           <SketchSpinner :size="14" label="AI 正在思考" />
           <span>AI 正在思考...</span>
         </div>
@@ -722,19 +828,15 @@ const showTurnUsage = computed(
               :class="`turn-usage__trigger--${message.usage?.status || 'success'}`"
               aria-haspopup="dialog"
               :aria-expanded="usageOpen"
-              :aria-label="`本轮用量，${usageTokenOverview}，${usageDurationOverview}，点击查看明细`"
+              :aria-label="usageTriggerAriaLabel"
             >
-              <component
-                :is="usageStatusIcon"
-                class="turn-usage__icon"
-                aria-hidden="true"
-              />
+              <component :is="usageStatusIcon" class="turn-usage__icon" aria-hidden="true" />
               <span class="turn-usage__label">本轮用量</span>
               <span class="turn-usage__summary">
                 <template v-if="usageStatusText">{{ usageStatusText }} · </template>
                 {{ usageTokenOverview }}
                 <template v-if="usageToolOverview"> · {{ usageToolOverview }}</template>
-                · {{ usageDurationOverview }}
+                <template v-if="usageDurationOverview"> · {{ usageDurationOverview }}</template>
               </span>
             </button>
           </a-popover>
@@ -797,16 +899,74 @@ const showTurnUsage = computed(
   max-width: 80%;
   padding: 10px 13px;
   border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius-md) var(--cl-radius-xs) var(--cl-radius-md)
-    var(--cl-radius-md);
+  border-radius: var(--cl-radius-md) var(--cl-radius-xs) var(--cl-radius-md) var(--cl-radius-md);
   background: var(--cl-subtle);
   white-space: pre-wrap;
+}
+
+.user-message__images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.user-message__image {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--cl-border);
 }
 
 .ai-message__content {
   min-width: 0;
   flex: 1;
   padding-top: 3px;
+}
+
+.turn-process {
+  margin: 0 0 10px;
+}
+
+.turn-process__disclosure {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cl-muted);
+  cursor: pointer;
+  font: inherit;
+  transition: color var(--cl-duration-fast) var(--cl-ease);
+}
+
+.turn-process__disclosure:hover,
+.turn-process__disclosure:focus-visible {
+  color: var(--cl-ink-strong);
+}
+
+.turn-process__disclosure:focus-visible {
+  outline: 2px solid var(--cl-ink);
+  outline-offset: 2px;
+}
+
+.turn-process__disclosure .sketch-spinner {
+  color: var(--cl-tool-icon);
+}
+
+.turn-process__disclosure .process-chevron {
+  color: currentColor;
+  opacity: 1;
+}
+
+.turn-process__summary {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.turn-process__body {
+  margin: 4px 0;
 }
 
 .process-section,

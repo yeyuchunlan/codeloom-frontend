@@ -43,6 +43,8 @@ export interface ChatMessage {
   key: string
   type: 'user' | 'ai'
   parts: ChatPart[]
+  /** 用户附带图片 URL */
+  images?: string[]
   loading?: boolean
   streaming?: boolean
   createTime?: string
@@ -50,4 +52,11 @@ export interface ChatMessage {
   entering?: boolean
   /** AI 回复结束后展示的本轮实际用量 */
   usage?: ChatTurnUsage
+}
+
+/** 输入框待发送/已上传的附带图片 */
+export interface ComposerImage {
+  url?: string
+  name: string
+  uploading?: boolean
 }

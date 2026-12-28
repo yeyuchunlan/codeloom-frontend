@@ -6,14 +6,10 @@ import { Search } from 'lucide-vue-next'
 import { listAppVoByPageByAdmin, deleteAppByAdmin, updateAppByAdmin } from '@/api/appController'
 import { listTurnSummaryByPage } from '@/api/chatEventLogController'
 import { CODE_GEN_TYPE_OPTIONS, formatCodeGenType } from '@/utils/codeGenTypes'
+import { FEATURED_PRIORITY, isFeaturedPriority } from '@/utils/appPriority'
 import { DATE_RANGE_PRESETS, formatTime } from '@/utils/time'
 import { shortId } from '@/utils/id'
-import {
-  readQueryId,
-  readQueryInt,
-  readQueryPageSize,
-  readQueryString,
-} from '@/utils/query'
+import { readQueryId, readQueryInt, readQueryPageSize, readQueryString } from '@/utils/query'
 import UserInfo from '@/components/UserInfo.vue'
 import SketchButton from '@/components/ui/SketchButton.vue'
 import SketchCard from '@/components/ui/SketchCard.vue'
@@ -123,7 +119,8 @@ const drawerAppId = computed(() => readQueryId(route.query.appId))
 
 const buildRouteQuery = () => {
   const query: Record<string, string> = {}
-  if (searchParams.pageNum && searchParams.pageNum !== 1) query.pageNum = String(searchParams.pageNum)
+  if (searchParams.pageNum && searchParams.pageNum !== 1)
+    query.pageNum = String(searchParams.pageNum)
   if (searchParams.pageSize && searchParams.pageSize !== 10) {
     query.pageSize = String(searchParams.pageSize)
   }
@@ -237,13 +234,11 @@ let drawerToken = 0
 
 const updateDrawerQuery = (appId?: string) => {
   const next: Record<string, string> = {}
-  Object.entries({ ...route.query, appId: appId || undefined }).forEach(
-    ([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') {
-        next[key] = String(value)
-      }
-    },
-  )
+  Object.entries({ ...route.query, appId: appId || undefined }).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      next[key] = String(value)
+    }
+  })
   return router.replace({ path: '/admin/appManage', query: next }).catch(() => undefined)
 }
 
@@ -347,7 +342,8 @@ const editApp = (app: API.AppVO) => {
 const toggleFeatured = async (app: API.AppVO) => {
   if (!app.id) return
 
-  const newPriority = app.priority === 99 ? 0 : 99
+  const isFeatured = isFeaturedPriority(app.priority)
+  const newPriority = isFeatured ? 0 : FEATURED_PRIORITY
 
   try {
     const res = await updateAppByAdmin({
@@ -356,7 +352,7 @@ const toggleFeatured = async (app: API.AppVO) => {
     })
 
     if (res.data.code === 0) {
-      message.success(newPriority === 99 ? '已设为精选' : '已取消精选')
+      message.success(isFeatured ? '已取消精选' : '已设为精选')
       fetchData()
     } else {
       message.error('操作失败：' + res.data.message)
@@ -402,7 +398,9 @@ const deleteApp = async (id: number | undefined) => {
       <div class="admin-toolbar">
         <div v-if="searchParams.id" class="active-filter">
           <SketchTag variant="solid" size="small">应用 ID：{{ searchParams.id }}</SketchTag>
-          <button type="button" class="active-filter__clear" @click="clearIdFilter">清除筛选</button>
+          <button type="button" class="active-filter__clear" @click="clearIdFilter">
+            清除筛选
+          </button>
         </div>
         <a-form layout="inline" :model="searchParams" class="admin-filter-form" @finish="doSearch">
           <a-form-item label="应用名称">
@@ -488,8 +486,12 @@ const deleteApp = async (id: number | undefined) => {
                 <SketchTag variant="muted" size="small">
                   {{ formatCodeGenType(record.codeGenType) }}
                 </SketchTag>
-                <SketchTag v-if="record.priority === 99" variant="solid" size="small">精选</SketchTag>
-                <code class="app-cell__id" :title="String(record.id)">{{ shortId(record.id) }}</code>
+                <SketchTag v-if="isFeaturedPriority(record.priority)" variant="solid" size="small">
+                  精选
+                </SketchTag>
+                <code class="app-cell__id" :title="String(record.id)">{{
+                  shortId(record.id)
+                }}</code>
               </div>
             </div>
           </template>
@@ -520,14 +522,12 @@ const deleteApp = async (id: number | undefined) => {
           </template>
           <template v-else-if="column.key === 'action'">
             <div class="admin-table-actions">
-              <SketchButton size="small" @click="openDetail(record)">
-                详情
-              </SketchButton>
+              <SketchButton size="small" @click="openDetail(record)"> 详情 </SketchButton>
               <SketchButton variant="primary" size="small" @click="editApp(record)">
                 编辑
               </SketchButton>
               <SketchButton size="small" @click="toggleFeatured(record)">
-                {{ record.priority === 99 ? '取消精选' : '精选' }}
+                {{ isFeaturedPriority(record.priority) ? '取消精选' : '精选' }}
               </SketchButton>
               <a-popconfirm title="确定要删除这个应用吗？" @confirm="deleteApp(record.id)">
                 <SketchButton variant="danger" size="small">删除</SketchButton>
@@ -546,7 +546,9 @@ const deleteApp = async (id: number | undefined) => {
 
       <div class="admin-table-note">
         <span class="admin-mobile-hint">表格较宽，建议横屏或桌面端操作。</span>
-        <span>轮次数按对话历史用户消息统计；近期失败为事件保留期内 ERROR 事件数，仅反映近期窗口。</span>
+        <span
+          >轮次数按对话历史用户消息统计；近期失败为事件保留期内 ERROR 事件数，仅反映近期窗口。</span
+        >
         <span>{{ total }} records</span>
       </div>
     </SketchCard>
@@ -583,7 +585,9 @@ const deleteApp = async (id: number | undefined) => {
               <SketchTag variant="muted" size="small">
                 {{ formatCodeGenType(drawerApp.codeGenType) }}
               </SketchTag>
-              <SketchTag v-if="drawerApp.priority === 99" variant="solid" size="small">精选</SketchTag>
+              <SketchTag v-if="isFeaturedPriority(drawerApp.priority)" variant="solid" size="small">
+                精选
+              </SketchTag>
               <SketchTag :variant="drawerApp.deployedTime ? 'solid' : 'muted'" size="small">
                 {{ drawerApp.deployedTime ? '已部署' : '未部署' }}
               </SketchTag>
@@ -592,7 +596,9 @@ const deleteApp = async (id: number | undefined) => {
           <dl class="drawer-meta">
             <div>
               <dt>应用 ID</dt>
-              <dd><code>{{ drawerApp.id }}</code></dd>
+              <dd>
+                <code>{{ drawerApp.id }}</code>
+              </dd>
             </div>
             <div>
               <dt>创建者</dt>
@@ -600,15 +606,23 @@ const deleteApp = async (id: number | undefined) => {
             </div>
             <div>
               <dt>部署标识</dt>
-              <dd><code>{{ drawerApp.deployKey || '—' }}</code></dd>
+              <dd>
+                <code>{{ drawerApp.deployKey || '—' }}</code>
+              </dd>
             </div>
             <div>
               <dt>部署时间</dt>
               <dd>{{ drawerApp.deployedTime ? formatTime(drawerApp.deployedTime) : '—' }}</dd>
             </div>
             <div>
-              <dt>优先级</dt>
-              <dd>{{ drawerApp.priority === 99 ? '99（精选）' : drawerApp.priority ?? 0 }}</dd>
+              <dt>精选度</dt>
+              <dd>
+                {{
+                  isFeaturedPriority(drawerApp.priority)
+                    ? `${drawerApp.priority}（精选）`
+                    : '未精选'
+                }}
+              </dd>
             </div>
             <div>
               <dt>创建时间</dt>
@@ -641,7 +655,11 @@ const deleteApp = async (id: number | undefined) => {
             <div class="drawer-stat">
               <span>最近生成</span>
               <strong class="drawer-stat__time">
-                {{ drawerApp.lastGenTime ? formatTime(drawerApp.lastGenTime, 'YYYY-MM-DD HH:mm') : '—' }}
+                {{
+                  drawerApp.lastGenTime
+                    ? formatTime(drawerApp.lastGenTime, 'YYYY-MM-DD HH:mm')
+                    : '—'
+                }}
               </strong>
             </div>
           </div>
@@ -667,7 +685,9 @@ const deleteApp = async (id: number | undefined) => {
                 <SketchTag :variant="statusVariant(turn.status)" size="small">
                   {{ STATUS_LABELS[turn.status || ''] || turn.status || '未知' }}
                 </SketchTag>
-                <span class="drawer-turn__time">{{ formatTime(turn.startTime, 'YYYY-MM-DD HH:mm') }}</span>
+                <span class="drawer-turn__time">{{
+                  formatTime(turn.startTime, 'YYYY-MM-DD HH:mm')
+                }}</span>
               </div>
               <p class="drawer-turn__preview">{{ turn.userPreview || '（无用户消息）' }}</p>
               <div class="drawer-item__meta">
@@ -683,12 +703,8 @@ const deleteApp = async (id: number | undefined) => {
           <SketchButton variant="primary" size="small" @click="goEventManage(drawerApp.id)">
             查看事件
           </SketchButton>
-          <SketchButton size="small" @click="goChatManage(drawerApp.id)">
-            对话管理
-          </SketchButton>
-          <SketchButton size="small" @click="goEditApp(drawerApp.id)">
-            编辑应用
-          </SketchButton>
+          <SketchButton size="small" @click="goChatManage(drawerApp.id)"> 对话管理 </SketchButton>
+          <SketchButton size="small" @click="goEditApp(drawerApp.id)"> 编辑应用 </SketchButton>
         </div>
       </template>
     </a-drawer>

@@ -18,6 +18,12 @@ declare namespace API {
     appId?: number
   }
 
+  type AppChatRequest = {
+    appId?: number
+    message?: string
+    imageUrls?: string[]
+  }
+
   type AppDeployRequest = {
     appId?: number
   }
@@ -274,6 +280,7 @@ declare namespace API {
     id?: number
     message?: string
     segments?: ChatHistorySegmentVO[]
+    images?: string[]
     messageType?: string
     turnId?: string
     turnUsage?: ChatTurnUsageVO
